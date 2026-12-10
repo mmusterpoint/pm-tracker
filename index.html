@@ -641,41 +641,44 @@
     // =========================================================================
     const WEB_APP_URL = "YOUR_WEB_APP_URL_HERE";
 
-    async function callAppsScriptApi(action, args) {
-      const cleanUrl = String(WEB_APP_URL || "").trim();
-      if (!cleanUrl || cleanUrl.indexOf("https://script.google.com/macros/s/AKfycbyXozcBlS_75rVD37tVvB-yp1gjFWO2n6hrR57r7kDj0JDiGfVqj0zmncZ2Dagfwd6AaQ/exec") !== -1) {
-        throw new Error("Please set your Google Apps Script Web App URL in index.html.");
-      }
+   async function callAppsScriptApi(action, args) {
+  const cleanUrl = String(WEB_APP_URL || "").trim();
+  if (!cleanUrl || cleanUrl.indexOf("https://script.google.com/macros/s/AKfycbyXozcBlS_75rVD37tVvB-yp1gjFWO2n6hrR57r7kDj0JDiGfVqj0zmncZ2Dagfwd6AaQ/exec") !== -1) {
+    throw new Error("Please set your Google Apps Script Web App URL in index.html.");
+  }
 
-      const payload = JSON.stringify({
-        action: String(action || ""),
-        args: Array.isArray(args) ? args : []
-      });
+  const payloadStr = JSON.stringify({
+    action: String(action || ""),
+    args: Array.isArray(args) ? args : []
+  });
 
-      const response = await fetch(cleanUrl, {
+  const useGet = payloadStr.length < 1800;
+  const response = useGet
+    ? await fetch(cleanUrl + "?payload=" + encodeURIComponent(payloadStr), { method: "GET", redirect: "follow" })
+    : await fetch(cleanUrl, {
         method: "POST",
         redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: payload
+        body: payloadStr
       });
 
-      const rawText = await response.text();
-      if (!response.ok) {
-        throw new Error("Server connection error (" + response.status + ")");
-      }
+  const rawText = await response.text();
+  if (!response.ok) {
+    throw new Error("Server connection error (" + response.status + ")");
+  }
 
-      let json = null;
-      try {
-        json = JSON.parse(rawText);
-      } catch (e) {
-        throw new Error("Invalid server response format.");
-      }
+  let json = null;
+  try {
+    json = JSON.parse(rawText);
+  } catch (e) {
+    throw new Error("Invalid server response format.");
+  }
 
-      if (!json || json.ok === false) {
-        throw new Error((json && json.error) || "Unknown server error.");
-      }
-      return json.data;
-    }
+  if (!json || json.ok === false) {
+    throw new Error((json && json.error) || "Unknown server error.");
+  }
+  return json.data;
+}
 
     function createScriptRunner(successCb, failureCb) {
       return new Proxy({}, {
