@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b3d91">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PM Tracker">
+  <title>PM Allocation Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --primary: #0b3d91;
+      --primary-light: #1976d2;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --border: #d8e1eb;
+      --danger: #c62828;
+      --success: #2e7d32;
+      --text: #1f2933;
+      --muted: #627d98;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, Arial, sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
+      background: var(--bg); color: var(--text); overflow: hidden;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    body { display: flex; flex-direction: column; }
+    input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+    header {
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #092c6b 0%, #1565c0 100%);
+      color: #fff; padding: 6px 10px; text-align: center; position: relative;
+      box-shadow: 0 2px 8px rgba(9, 44, 107, 0.22);
+    }
+    .header-top { display: flex; align-items: center; justify-content: center; margin-bottom: 3px; }
+    .header-titles { text-align: center; }
+    header h1 { margin: 0; font-size: 14.5px; letter-spacing: 0.3px; }
+    header h2 { margin: 1px 0; font-size: 11px; font-weight: 600; opacity: 0.92; }
+    header .sub { font-size: 9.5px; opacity: 0.85; }
+
+    .header-meta {
+      display: inline-flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px;
+      background: rgba(255, 255, 255, 0.16); padding: 2px 10px; border-radius: 16px; font-size: 10.5px; font-weight: 600;
+    }
+    .header-user-pill { background: rgba(255, 255, 255, 0.22); color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+    .pm-input-wrap { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; }
+    .pm-input-wrap input {
+      width: 38px; padding: 1px 3px; border: 1px solid transparent; border-radius: 4px;
+      font-size: 11px; font-weight: 800; text-align: center; background: rgba(255, 255, 255, 0.26); color: #fff;
+    }
+
+    .container {
+      width: 100%; max-width: 1120px; margin: 0 auto; padding: 5px 6px;
+      flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .card { background: var(--card); border-radius: 9px; padding: 6px 8px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07); }
+    #appSection { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    #loginSection { width: 100%; max-width: 380px; margin: auto; padding: 20px; }
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 4px; color: #334e68; }
+    .form-input { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; }
+    .form-input:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 2px rgba(25,118,210,0.15); }
+    .form-input:disabled { background-color: #f1f5f9; color: #0b3d91; font-weight: 700; opacity: 1; }
+
+    .btn { padding: 5px 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; transition: opacity 0.15s, transform 0.1s; line-height: 1.15; }
+    .btn:hover { opacity: 0.92; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 10px; font-size: 13.5px; }
+    .btn-sm { padding: 4px 7px; font-size: 10.5px; width: auto; }
+    .btn-scan { background: #0284c7; color: #fff; font-weight: 700; }
+    .btn-msg { background: #6a1b9a; color: #fff; }
+    .btn-print { background: #1e293b; color: #fff; font-weight: 700; }
+    .btn-reset { background: #ef6c00; color: #fff; }
+    .btn-logout { background: #d32f2f; color: #ffffff; font-weight: 700; }
+    .btn-header-logout {
+      background: #e53935; color: #ffffff; padding: 3px 8px; border-radius: 12px; font-size: 10px;
+      font-weight: 700; border: 1px solid rgba(255,255,255,0.45); box-shadow: 0 2px 4px rgba(0,0,0,0.2); cursor: pointer;
+    }
+    .btn-refresh { background: linear-gradient(135deg, #00897b 0%, #00acc1 100%); color: #ffffff; box-shadow: 0 2px 5px rgba(0, 137, 123, 0.3); font-weight: 700; }
+
+    .kpi-bar { flex-shrink: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 5px; }
+    .kpi-pill { padding: 4px 2px; border-radius: 6px; text-align: center; border: 1px solid var(--border); background: #f8fafc; min-width: 0; overflow: hidden; }
+    .kpi-pill .kpi-val { font-size: 13px; font-weight: 800; line-height: 1.05; }
+    .kpi-pill .kpi-lbl { font-size: 7.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-top: 2px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-working { background: #e8f5e9; border-color: #a5d6a7; } .kpi-working .kpi-val { color: #1b5e20; }
+    .kpi-out { background: #ffebee; border-color: #ef9a9a; } .kpi-out .kpi-val { color: #b71c1c; }
+    .kpi-nolxe { background: #fff3e0; border-color: #ffcc80; } .kpi-nolxe .kpi-val { color: #e65100; }
+    .kpi-lxenowork { background: #f3e5f5; border-color: #ce93d8; } .kpi-lxenowork .kpi-val { color: #6a1b9a; }
+    .kpi-ud { background: #e0f2fe; border-color: #7dd3fc; } .kpi-ud .kpi-val { color: #0369a1; }
+    .kpi-terberg { background: #fef3c7; border-color: #fcd34d; } .kpi-terberg .kpi-val { color: #b45309; }
+
+    .toolbar { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+    .user-badge { background: #e3f2fd; color: var(--primary); padding: 3px 8px; border-radius: 12px; font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .action-btns { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-left: auto; flex-shrink: 0; }
+
+    .l3-lic-pill { flex: 1; min-width: 0; padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 700; line-height: 1.25; text-align: left; }
+    .l3-lic-valid { background: #e8f5e9; color: #1b5e20; border: 1px solid #66bb6a; }
+    .l3-lic-expired { background: #ffebee; color: #b71c1c; border: 1px solid #ef5350; }
+    .l3-lic-unknown { background: #e3f2fd; color: #0b3d91; border: 1px solid #90caf9; }
+
+    .filter-bar { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    .filter-pills { display: inline-flex; gap: 4px; }
+    .filter-btn { padding: 3px 9px; border-radius: 12px; border: 1px solid var(--border); background: #f8fafc; color: #334e68; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+    .filter-btn.active-all { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-btn.active-green { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+    .filter-btn.active-red { background: #c62828; color: #fff; border-color: #c62828; }
+
+    .search-input { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; width: 125px; }
+    .search-input:focus { outline: none; border-color: var(--primary-light); }
+
+    .sub-info-row { flex-shrink: 0; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    .sync-badge { font-size: 9.5px; color: #2e7d32; font-weight: 600; background: #e8f5e9; padding: 2px 7px; border-radius: 10px; }
+
+    .alert { flex-shrink: 0; padding: 6px 9px; border-radius: 7px; margin-bottom: 5px; font-size: 11.5px; font-weight: 600; display: none; }
+    .alert-error { background: #ffebee; color: var(--danger); border: 1px solid #ef9a9a; }
+    .alert-success { background: #e8f5e9; color: var(--success); border: 1px solid #a5d6a7; }
+
+    @media (max-width: 600px) {
+      .card { padding: 5px 6px; border-radius: 8px; }
+      .toolbar { gap: 3px; margin-bottom: 4px; }
+      .user-badge { font-size: 9.5px; padding: 2px 7px; }
+      .action-btns { width: 100%; justify-content: flex-start; gap: 3px; margin-left: 0; }
+      .btn-sm { padding: 3px 5px; font-size: 9.5px; border-radius: 5px; letter-spacing: -0.2px; }
+      .search-input { width: 105px; font-size: 10.5px; padding: 3px 6px; }
+      .filter-btn { padding: 2.5px 8px; font-size: 10px; }
+    }
+
+    .table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: 720px; }
+    col.c-num { width: 32px; } col.c-pm { width: 58px; } col.c-t1 { width: 148px; }
+    col.c-t2 { width: 148px; } col.c-status { width: 92px; } col.c-lxe { width: 84px; }
+    col.c-upd { width: 78px; } col.c-time { width: 88px; } col.c-tf { width: 74px; }
+
+    th, td {
+      padding: 4px 4px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+      text-align: left; font-size: 11px; line-height: 1.25; vertical-align: middle; overflow: hidden; text-overflow: ellipsis;
+    }
+    th:last-child, td:last-child { border-right: none; }
+    thead th { position: sticky; top: 0; z-index: 3; background: #dbeafe; color: #0f2942; font-weight: 700; font-size: 10.5px; padding: 5px 3px; text-align: center; white-space: nowrap; }
+
+    th:nth-child(1), td:nth-child(1) {
+      position: sticky; left: 0; z-index: 2; background: #f1f5f9;
+      text-align: center; font-weight: 700; color: #486581; font-size: 10.5px;
+    }
+    th:nth-child(2), td:nth-child(2) {
+      position: sticky; left: 32px; z-index: 2; background: #ffffff;
+      box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08);
+    }
+    thead th:nth-child(1) { z-index: 4; background: #dbeafe; }
+    thead th:nth-child(2) { z-index: 4; background: #dbeafe; box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08); }
+
+    tbody tr:nth-child(even) td { background-color: #fafcff; }
+    tbody tr:nth-child(even) td:nth-child(1) { background-color: #e2e8f0; }
+    tbody tr:nth-child(even) td:nth-child(2) { background-color: #f8fafc; }
+
+    .drv-name-row { display: flex; align-items: center; gap: 3px; min-width: 0; width: 100%; }
+    .drv-name-row .cell-input, .drv-name-row .cell-readonly { flex: 1; min-width: 0; }
+    .drv-emp-tag {
+      display: inline-block; flex-shrink: 0; padding: 1px 4px; border-radius: 4px;
+      background: #e2e8f0; color: #0f2942; font-size: 9.5px; font-weight: 800; line-height: 1.2;
+    }
+    td.td-driver-unlogged .cell-input, td.td-driver-unlogged .cell-readonly { color: #c62828; font-weight: 700; }
+    td.td-driver-unlogged .drv-emp-tag { background: #fee2e2; color: #b91c1c; }
+
+    thead th.th-split { padding: 2px 2px; line-height: 1.15; }
+    .th-split-top { display: block; padding-bottom: 2px; border-bottom: 1px solid rgba(15, 41, 66, 0.25); }
+    .th-split-bot { display: block; padding-top: 2px; }
+    td.td-split { padding: 2px 2px; text-align: center; vertical-align: middle; }
+    .cell-split-top { display: flex; align-items: center; justify-content: center; min-height: 17px; padding-bottom: 2px; border-bottom: 1px solid #cbd5e1; }
+    .cell-split-bot { display: flex; align-items: center; justify-content: center; min-height: 17px; padding-top: 2px; font-size: 9.5px; font-weight: 800; color: #1e3a5f; white-space: nowrap; }
+
+    .cell-input { width: 100%; padding: 3px 3px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 11px; font-weight: 600; color: var(--text); }
+    .cell-input:focus { outline: none; border-color: var(--primary-light); background: #ffffff; box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.18); }
+
+    .drv-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+    .tbl-phone-link { display: inline-block; padding: 1px 5px; background: #e3f2fd; color: #0b3d91; border: 1px solid #90caf9; border-radius: 7px; font-size: 9px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .tbl-phone-link:active { background: #1976d2; color: #ffffff; }
+    .tbl-msg-btn { display: inline-flex; align-items: center; justify-content: center; padding: 1px 5px; background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; border-radius: 7px; font-size: 9.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .tbl-msg-btn:active { background: #6a1b9a; color: #ffffff; }
+    .tbl-read-badge { display: inline-block; padding: 1px 5px; border-radius: 6px; font-size: 8.5px; font-weight: 800; cursor: pointer; white-space: nowrap; border: 1px solid transparent; }
+    .tbl-read-badge.read-yes { background: #e8f5e9; color: #1b5e20; border-color: #66bb6a; }
+    .tbl-read-badge.read-no { background: #fff3e0; color: #e65100; border-color: #ffb74d; }
+    .tbl-exp-badge { display: inline-block; margin-top: 2px; padding: 2px 5px; background: #ffebee; color: #b71c1c; border: 1px solid #ef5350; border-radius: 6px; font-size: 9px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+
+    .tbl-pm-btn {
+      width: 100%; padding: 6px 2px; border: 1px solid #90caf9; border-radius: 4px; background: #e3f2fd;
+      font-size: 11.5px; font-weight: 800; color: #0b3d91; text-align: center; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tbl-pm-btn.pm-duty-loc { background: #e0f2fe; border-color: #0284c7; color: #0369a1; font-size: 9.5px; }
+    .tbl-pm-readonly {
+      display: block; width: 100%; padding: 5px 2px; border-radius: 4px; background: #f1f5f9;
+      font-size: 11px; font-weight: 800; color: #0b3d91; text-align: center;
+    }
+    .tbl-pm-readonly.pm-duty-loc { background: #e0f2fe; color: #0369a1; font-size: 9.5px; }
+
+    .pm-type-tag { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+    .pm-type-ud { background: #0284c7; color: #ffffff; }
+    .pm-type-tb { background: #d97706; color: #ffffff; }
+    .pm-type-other { background: #475569; color: #ffffff; }
+
+    .cell-select { width: 100%; padding: 4px 2px; border: 1px solid #cbd5e1; border-radius: 4px; background-color: #ffffff; font-size: 10.5px; font-weight: 700; color: var(--text); cursor: pointer; }
+    .cell-select.status-green { background-color: #e8f5e9; color: #1b5e20; border-color: #66bb6a; }
+    .cell-select.status-red { background-color: #ffebee; color: #b71c1c; border-color: #ef5350; }
+
+    .cell-ro-badge { display: block; width: 100%; padding: 4px 2px; border-radius: 4px; font-size: 10.5px; font-weight: 700; text-align: center; border: 1px solid transparent; }
+    .cell-ro-badge.status-green { background-color: #e8f5e9; color: #1b5e20; border-color: #a5d6a7; }
+    .cell-ro-badge.status-red { background-color: #ffebee; color: #b71c1c; border-color: #ef9a9a; }
+    .cell-ro-empty { display: block; text-align: center; color: #94a3b8; font-weight: 600; }
+
+    .cell-readonly { display: block; padding: 2px 2px; color: #334e68; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cell-time { display: block; padding: 1px 1px; font-size: 9.5px; line-height: 1.25; color: #486581; text-align: center; }
+    .cell-saving { border-color: #ff9800 !important; background: #fff8e1 !important; color: var(--text) !important; }
+
+    .slpa-quick-popup {
+      position: fixed; z-index: 4500; background: #ffffff; border: 2px solid #0b3d91; border-radius: 10px;
+      padding: 6px; box-shadow: 0 8px 22px rgba(9, 44, 107, 0.34); display: none; flex-direction: column; gap: 5px; min-width: 145px;
+    }
+    .slpa-popup-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 700; color: #486581; padding: 0 2px; }
+    .slpa-popup-close { border: none; background: transparent; color: #c62828; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .slpa-quick-btn { width: 100%; padding: 8px 10px; border: 1px solid #90caf9; border-radius: 7px; background: linear-gradient(135deg, #e3f2fd 0%, #dbeafe 100%); color: #0b3d91; font-size: 12.5px; font-weight: 800; text-align: center; cursor: pointer; }
+
+    .voice-rec-box { background: #f8fafc; border: 1.5px dashed #90caf9; border-radius: 9px; padding: 8px; margin-bottom: 8px; }
+    .voice-rec-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn-voice-file { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; font-weight: 700; padding: 6px 10px; border-radius: 7px; font-size: 11.5px; cursor: pointer; }
+    .voice-preview-row { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+    .voice-audio-player { width: 100%; height: 34px; border-radius: 8px; }
+    .btn-voice-del { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; border-radius: 7px; padding: 6px 8px; font-weight: 800; cursor: pointer; }
+
+    #driverViewWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; max-width: 540px; width: 100%; margin: 0 auto; }
+    .l3-header-row {
+      flex-shrink: 0; display: grid; grid-template-columns: 0.9fr 1.15fr 1.15fr; gap: 6px;
+      background: #dbeafe; color: #0f2942; font-size: 11px; font-weight: 700; padding: 6px 8px; border-radius: 8px; margin-bottom: 5px; text-align: center;
+    }
+    .l3-list { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
+    .l3-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: #ffffff; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
+    .l3-row-top { display: grid; grid-template-columns: 0.9fr 1.15fr 1.15fr; gap: 6px; align-items: stretch; margin-bottom: 6px; }
+    .l3-pm-btn {
+      width: 100%; padding: 5px 4px; border: 1.5px solid #1976d2; border-radius: 6px; background: #e3f2fd;
+      font-size: 14px; font-weight: 800; color: #0b3d91; text-align: center; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .l3-duty-loc-box {
+      width: 100%; padding: 5px 4px; border: 1.5px solid #0284c7; border-radius: 6px; background: #e0f2fe;
+      font-size: 12px; font-weight: 800; color: #0369a1; text-align: center;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .l3-pm-type { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 8px; }
+    .l3-pm-fleet { font-size: 9px; font-weight: 700; color: #334e68; }
+    .l3-turn-box {
+      background: rgba(255, 255, 255, 0.85); border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 4px;
+      text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; min-height: 40px;
+    }
+    .l3-turn-name { font-size: 12px; font-weight: 700; color: #1f2933; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .l3-phone-link { display: inline-block; background: #e3f2fd; color: #0b3d91; border: 1px solid #90caf9; border-radius: 12px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; text-decoration: none; }
+
+    .l3-duty-banner {
+      text-align: center; padding: 6px 8px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 8px;
+      color: #0369a1; font-size: 11.5px; font-weight: 800; margin-bottom: 6px;
+    }
+    .l3-sec-label { font-size: 10.5px; font-weight: 700; color: #334e68; text-transform: uppercase; margin: 6px 0 4px; }
+    .l3-btn-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .l3-btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .l3-btn-row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+
+    .l3-st-btn { padding: 8px 2px; border-radius: 7px; border: 1px solid #cbd5e1; background: #f8fafc; color: #486581; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; }
+    .l3-st-btn.selected-green { background: #2e7d32; color: #ffffff; border-color: #1b5e20; }
+    .l3-st-btn.selected-red { background: #c62828; color: #ffffff; border-color: #8e0000; }
+    .l3-st-btn.saving-btn { opacity: 0.65; cursor: wait; }
+
+    .l3-call-btn {
+      display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; border-radius: 7px;
+      background: #0d47a1; color: #ffffff; text-decoration: none; border: none; font-size: 11.5px; font-weight: 700; text-align: center;
+    }
+    .l3-st-btn:disabled, .l3-call-btn:disabled {
+      background: #e2e8f0 !important; color: #94a3b8 !important; border-color: #cbd5e1 !important;
+      opacity: 0.65; cursor: not-allowed; pointer-events: none;
+    }
+
+    .l3-msg-box { flex: 1; margin-top: 8px; border: 1.5px solid #ce93d8; border-radius: 10px; background: #faf5ff; padding: 8px 10px; }
+    .l3-msg-title { font-size: 11.5px; font-weight: 800; color: #6a1b9a; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+    .l3-notif-enable-btn { padding: 4px 8px; border-radius: 6px; border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .l3-msg-item { background: #ffffff; border-left: 4px solid #8e24aa; border-radius: 6px; padding: 7px 8px; margin-bottom: 6px; }
+    .l3-msg-item.msg-unread-card { background: #fffbeb; border-left: 4px solid #f59e0b; border: 1px solid #fcd34d; border-left-width: 4px; }
+    .l3-msg-text { font-size: 12.5px; font-weight: 600; color: #1f2933; white-space: pre-wrap; }
+    .l3-msg-meta { font-size: 10px; color: #627d98; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .l3-read-btn { padding: 6px 12px; border-radius: 7px; border: none; background: #2e7d32; color: #ffffff; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .l3-received-tag { display: inline-block; padding: 3px 8px; border-radius: 6px; background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; font-size: 10px; font-weight: 800; }
+    .l3-msg-empty { font-size: 11.5px; color: #7b8794; text-align: center; padding: 4px 0; }
+    .l3-empty { text-align: center; padding: 10px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; color: #8d6e63; font-size: 12px; font-weight: 700; }
+    .l3-safety-note { flex-shrink: 0; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #fff8e1; border: 1px solid #ffe082; color: #7c2d12; font-size: 10px; font-weight: 700; text-align: center; }
+
+    .sent-msg-history-wrap { margin-top: 10px; border-top: 1.5px solid #cbd5e1; padding-top: 8px; }
+    .sent-msg-history-title { font-size: 11.5px; font-weight: 800; color: var(--primary); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .btn-del-all-msgs { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; border-radius: 7px; padding: 3px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .btn-del-all-msgs.armed { background: #c62828; color: #ffffff; }
+    .btn-del-single-msg { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; border-radius: 6px; padding: 2px 6px; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .sent-msg-list { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .sent-msg-card { background: #f8fafc; border: 1px solid #d8e1eb; border-radius: 8px; padding: 7px 9px; font-size: 11.5px; }
+    .sent-msg-card.status-is-read { background: #f0fdf4; border-color: #86efac; }
+    .sent-msg-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; }
+    .sent-msg-to { font-weight: 800; color: #0b3d91; font-size: 11.5px; }
+    .sent-msg-body { color: #1f2933; font-weight: 600; white-space: pre-wrap; margin-bottom: 4px; }
+    .sent-msg-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 9.5px; color: #627d98; }
+    .rcpt-badge { padding: 2px 7px; border-radius: 10px; font-size: 9.5px; font-weight: 800; }
+    .rcpt-read { background: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+    .rcpt-unread { background: #ffedd5; color: #9a3412; border: 1px solid #fb923c; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); display: none; align-items: center; justify-content: center; padding: 10px; z-index: 3000; }
+    .dial-modal { background: #ffffff; width: 100%; max-width: 340px; border-radius: 16px; padding: 16px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); }
+    .msg-modal-box { background: #ffffff; width: 100%; max-width: 410px; max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32); }
+    .scan-modal { background: #ffffff; width: 100%; max-width: 450px; max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32); }
+    .dial-title { font-size: 14px; font-weight: 700; color: var(--primary); text-align: center; margin-bottom: 8px; }
+    .dial-display-input {
+      width: 100%; min-height: 46px; background: #f1f5f9; border: 2px solid #90caf9; border-radius: 10px;
+      font-size: 22px; font-weight: 800; color: #0b3d91; text-align: center; padding: 6px 10px; margin-bottom: 6px;
+    }
+    .dial-duty-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .dial-preset-btn { padding: 6px 2px; border-radius: 7px; border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+    .dial-type-preview { min-height: 22px; text-align: center; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+    .dial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .dial-key { padding: 14px 0; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1f2933; font-size: 20px; font-weight: 700; cursor: pointer; }
+    .dial-key.key-clear { background: #ffebee; color: #c62828; border-color: #ef9a9a; font-size: 16px; }
+    .dial-key.key-back { background: #fff8e1; color: #e65100; border-color: #ffcc80; font-size: 18px; }
+    .dial-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 8px; }
+    .dial-cancel { padding: 10px; border-radius: 10px; border: none; background: #627d98; color: #ffffff; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .dial-enter { padding: 10px; border-radius: 10px; border: none; background: #2e7d32; color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+    .scan-pick-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .scan-pick-btn { padding: 10px 4px; border-radius: 10px; border: 1.5px dashed #1976d2; background: #e3f2fd; color: #0b3d91; font-size: 11.5px; font-weight: 800; text-align: center; cursor: pointer; }
+    .scan-pick-btn.btn-emp-entry { border-color: #2e7d32; background: #e8f5e9; color: #1b5e20; }
+    .scan-thumb-wrap { text-align: center; margin-bottom: 8px; }
+    .scan-thumb { max-width: 100%; max-height: 140px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: contain; }
+    .scan-status-box { padding: 8px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; text-align: center; margin-bottom: 8px; display: none; }
+    .scan-status-loading { background: #e3f2fd; color: #0b3d91; border: 1px solid #90caf9; }
+    .scan-status-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+    .scan-status-ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    .scan-preview-table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; }
+    .scan-preview-table th { position: static; background: #dbeafe; color: #0f2942; font-size: 10px; padding: 5px 3px; text-align: center; border: 1px solid #cbd5e1; }
+    .scan-preview-table td { position: static !important; background: #ffffff !important; padding: 3px; border: 1px solid #cbd5e1; }
+    .scan-cell-inp { width: 100%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .scan-cell-inp.invalid-cell { border-color: #ef5350; background: #ffebee; color: #b71c1c; }
+    .scan-sub-tag { display: block; font-size: 9px; font-weight: 700; margin-top: 2px; }
+
+    .exp-modal-box { border-top: 6px solid #c62828; }
+    .exp-modal-title { font-size: 15px; font-weight: 800; color: #b71c1c; text-align: center; margin-bottom: 10px; }
+    .exp-modal-body { background: #ffebee; border: 1px solid #ef9a9a; border-radius: 10px; padding: 11px; color: #1f2933; font-size: 12.5px; max-height: 45vh; overflow-y: auto; margin-bottom: 12px; }
+    .exp-driver-item { background: #ffffff; border-left: 4px solid #c62828; padding: 7px 9px; border-radius: 6px; margin-bottom: 6px; }
+    .exp-ok-btn { width: 100%; padding: 11px; border-radius: 10px; border: none; background: #c62828; color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+    #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; color: #fff; font-size: 12.5px; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); z-index: 4000; display: none; max-width: 92%; text-align: center; }
+    .toast-success { background: var(--success); }
+    .toast-error { background: var(--danger); }
+    .toast-info { background: #1976d2; }
+    .hidden { display: none !important; }
+
+    #printReportArea { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 14mm 10mm 10mm 20mm; }
+      html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: #ffffff !important; color: #0f172a !important; display: block !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      header, .container, #loginSection, #appSection, .modal-backdrop, .slpa-quick-popup, #toast { display: none !important; }
+      #printReportArea { display: block !important; width: 100% !important; max-height: 272mm !important; overflow: hidden !important; background: #ffffff !important; color: #0f172a !important; }
+      .print-doc-frame { width: 100%; }
+      .print-exec-header { display: flex; justify-content: space-between; align-items: center; border-top: 3.5px solid #0b3d91; border-bottom: 1.5px solid #0b3d91; background: #f8fafc; padding: 9px 12px; margin-bottom: 9px; }
+      .print-org-name { font-size: 14.5px; font-weight: 900; letter-spacing: 0.6px; color: #0b3d91; }
+      .print-dept-name { font-size: 8.5px; font-weight: 700; color: #475569; margin-top: 2px; }
+      .print-doc-title { font-size: 10.5px; font-weight: 800; color: #0f172a; margin-top: 3px; }
+      .print-meta-box { border: 1px solid #94a3b8; background: #ffffff; border-radius: 4px; padding: 5px 11px; min-width: 124px; }
+      .print-meta-row { display: flex; justify-content: space-between; gap: 10px; font-size: 8.5px; line-height: 1.4; color: #334155; }
+      .print-meta-row strong { color: #0b3d91; font-weight: 800; }
+      .print-kpi-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; }
+      .print-kpi-card { border: 1px solid #cbd5e1; border-top: 2.5px solid #64748b; border-radius: 4px; background: #f8fafc; padding: 3px 4px; text-align: center; }
+      .print-kpi-card.kpi-accent { border-top-color: #0b3d91; background: #eff6ff; }
+      .print-kpi-lbl { font-size: 6.5px; font-weight: 800; text-transform: uppercase; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .print-kpi-num { font-size: 12px; font-weight: 900; color: #0f172a; margin-top: 1px; }
+      .print-kpi-card.kpi-accent .print-kpi-num { color: #0b3d91; }
+      .print-clean-table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
+      .print-clean-table th { background: #0b3d91 !important; color: #ffffff !important; border: 1px solid #0b3d91 !important; font-size: 8.8px !important; font-weight: 800 !important; padding: 4px !important; text-align: center !important; }
+      .print-clean-table td { background: #ffffff !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+      .print-clean-table tbody tr:nth-child(even) td { background: #f8fafc !important; }
+      .print-emp-pill { display: inline-block; padding: 0 4px; margin-right: 4px; border-radius: 3px; background: #e2e8f0; color: #0f2942; font-size: 7.5px; font-weight: 800; }
+      .print-drv-name { font-weight: 600; color: #0f172a; }
+      .print-slpa-pill { display: inline-block; padding: 0 5px; border-radius: 3px; background: #dbeafe; color: #1e3a8a; font-size: 7.8px; font-weight: 800; }
+      .print-type-pill { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 7.5px; font-weight: 800; }
+      .print-type-pill.pt-ud { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+      .print-type-pill.pt-tb { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+      .print-fleet-txt { font-weight: 700; color: #1e293b; }
+      .print-loc-pill { display: inline-block; padding: 0 5px; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 7.8px; font-weight: 700; }
+      .print-empty-dash { color: #94a3b8; }
+      .print-sys-footer { margin-top: 6px; padding-top: 4px; border-top: 1px solid #94a3b8; display: flex; justify-content: space-between; font-size: 7.5px; color: #475569; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div class="header-titles">
+        <h1>SRI LANKA PORTS AUTHORITY</h1>
+        <h2>MANPOWER MUSTER POINT</h2>
+        <div class="sub">Allocation &amp; Driver Tracker</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div>DATE - <span id="headerDate"></span></div>
+      <div class="pm-input-wrap" id="pmCountWrap">
+        <span>PM -</span>
+        <input type="text" id="pmCountInput" value="0" readonly disabled>
+        <span>DRIVERS -</span>
+        <input type="text" id="driverCountInput" value="0" readonly disabled>
+      </div>
+      <div id="headerUserBadge" class="header-user-pill hidden"></div>
+      <button class="btn btn-header-logout hidden" id="headerLogoutBtn" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="loginSection" class="card">
+      <h2 style="margin:0 0 14px; font-size:18px; color:var(--primary); text-align:center;">User Login</h2>
+      <div id="loginAlert" class="alert alert-error"></div>
+      <div class="form-group">
+        <label for="loginUser">Username</label>
+        <input type="text" id="loginUser" class="form-input" placeholder="Enter Username">
+      </div>
+      <div class="form-group">
+        <label for="loginPass">Password (Visible)</label>
+        <input type="text" id="loginPass" class="form-input" placeholder="Enter Password">
+      </div>
+      <button class="btn btn-primary" id="loginBtn" onclick="handleLogin()">Login</button>
+    </div>
+
+    <div id="appSection" class="card hidden">
+      <div id="kpiBar" class="kpi-bar">
+        <div class="kpi-pill kpi-working"><div class="kpi-val" id="kpiWorking">0</div><div class="kpi-lbl">Working</div></div>
+        <div class="kpi-pill kpi-out"><div class="kpi-val" id="kpiOut">0</div><div class="kpi-lbl">Out</div></div>
+        <div class="kpi-pill kpi-nolxe"><div class="kpi-val" id="kpiNoLxe">0</div><div class="kpi-lbl">No LXE</div></div>
+        <div class="kpi-pill kpi-lxenowork"><div class="kpi-val" id="kpiLxeNoWork">0</div><div class="kpi-lbl">LXE No Work</div></div>
+        <div class="kpi-pill kpi-ud"><div class="kpi-val" id="kpiUd">0</div><div class="kpi-lbl">UD</div></div>
+        <div class="kpi-pill kpi-terberg"><div class="kpi-val" id="kpiTerberg">0</div><div class="kpi-lbl">Terberg</div></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="user-badge" id="userInfoBadge"></div>
+        <div id="l3LicenseBanner" class="l3-lic-pill l3-lic-unknown hidden"></div>
+        <div class="action-btns">
+          <button class="btn btn-sm btn-scan hidden" id="scanPhotoBtn" onclick="openScanModal()">📷 Scan</button>
+          <button class="btn btn-sm btn-msg hidden" id="sendMsgBtn" onclick="openMsgModal()">💬 Msg</button>
+          <button class="btn btn-sm btn-print hidden" id="printSaveBtn" onclick="handlePrintAndSave()">🖨️ Print</button>
+          <button class="btn btn-sm btn-reset hidden" id="resetHighlightsBtn" onclick="confirmResetHighlights()">🔄 Reset</button>
+          <button class="btn btn-sm btn-refresh" onclick="loadData(false, true)">↻ Refresh</button>
+          <button class="btn btn-sm btn-logout" id="toolbarLogoutBtn" onclick="logout()">Logout</button>
+        </div>
+      </div>
+
+      <div id="filterBar" class="filter-bar">
+        <div class="filter-pills">
+          <button class="filter-btn active-all" id="fltAll" onclick="setStatusFilter('all')">All</button>
+          <button class="filter-btn" id="fltWorking" onclick="setStatusFilter('working')">Working</button>
+          <button class="filter-btn" id="fltDown" onclick="setStatusFilter('down')">Out</button>
+        </div>
+        <div>
+          <input type="text" id="searchBox" class="search-input" placeholder="🔍 Search..." oninput="filterRows()">
+        </div>
+      </div>
+
+      <div id="subInfoRow" class="sub-info-row">
+        <div class="sync-badge" id="syncBadge">● Auto-Refresh: 20s</div>
+      </div>
+
+      <div id="mainAlert" class="alert"></div>
+
+      <div id="tableViewWrap" class="table-wrap" onscroll="hideSlpaQuickPopup()">
+        <table id="allocTable">
+          <colgroup>
+            <col class="c-num"><col class="c-pm"><col class="c-t1"><col class="c-t2">
+            <col class="c-status"><col class="c-lxe"><col class="c-upd"><col class="c-time"><col class="c-tf">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>#</th><th>PM</th><th>1st</th><th>2nd</th><th>Status</th><th>LXE</th><th>By</th><th>Time</th>
+              <th class="th-split"><span class="th-split-top">Type</span><span class="th-split-bot">Fleet</span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="9" style="text-align:center; padding:16px;">Loading data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="driverViewWrap" class="hidden">
+        <div class="l3-header-row">
+          <div>PM / Location</div><div>1st Turn</div><div>2nd Turn</div>
+        </div>
+        <div id="level3Body" class="l3-list">
+          <div style="text-align:center; padding:16px;">දත්ත පූරණය වෙමින් පවතී...</div>
+        </div>
+        <div id="level3MsgBox" class="l3-msg-box"></div>
+        <div class="l3-safety-note">
+          ⚠️ රථය ධාවනය වන අතරතුර ජංගම දුරකථන භාවිතයෙන් වළකින්න.<br>
+          வாகனம் ஓட்டும்போது கைபேசி பயன்படுத்துவதைத் தவிர்க்கவும்.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="printReportArea"></div>
+
+  <div id="slpaQuickPopup" class="slpa-quick-popup">
+    <div class="slpa-popup-hdr">
+      <span>Quick Select</span>
+      <button type="button" class="slpa-popup-close" onmousedown="event.preventDefault(); hideSlpaQuickPopup()" onclick="hideSlpaQuickPopup()">✕</button>
+    </div>
+    <button type="button" class="slpa-quick-btn" onmousedown="event.preventDefault()" onclick="selectSlpaQuickOption('SLPA 1 & 2')">SLPA 1 &amp; 2</button>
+    <button type="button" class="slpa-quick-btn" onmousedown="event.preventDefault()" onclick="selectSlpaQuickOption('SLPA 3 & 4')">SLPA 3 &amp; 4</button>
+  </div>
+
+  <div id="scanModal" class="modal-backdrop">
+    <div class="scan-modal" onscroll="hideSlpaQuickPopup()">
+      <div class="dial-title">📷 Update via Photo Scan or Emp No</div>
+      <input type="file" id="scanCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleScanFileSelected(this)">
+      <input type="file" id="scanGalleryInput" accept="image/*" class="hidden" onchange="handleScanFileSelected(this)">
+      <div class="scan-pick-grid">
+        <button type="button" class="scan-pick-btn" onclick="document.getElementById('scanCameraInput').click()">📸 Camera<br><span style="font-size:9.5px; font-weight:600;">Take a photo</span></button>
+        <button type="button" class="scan-pick-btn" onclick="document.getElementById('scanGalleryInput').click()">🖼️ Gallery<br><span style="font-size:9.5px; font-weight:600;">Choose from gallery</span></button>
+        <button type="button" class="scan-pick-btn btn-emp-entry" onclick="openQuickEmpNoEntry()">🔢 Emp No<br><span style="font-size:9.5px; font-weight:600;">Enter by Emp No</span></button>
+      </div>
+      <div id="scanThumbWrap" class="scan-thumb-wrap hidden"><img id="scanThumbImg" class="scan-thumb" alt="Selected Document"></div>
+      <div id="scanStatusBox" class="scan-status-box"></div>
+      <div id="scanPreviewSection" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+          <span style="font-size:11px; font-weight:800; color:#0b3d91;">Enter PM No / Location &amp; Emp No / SLPA:</span>
+          <button type="button" class="btn btn-sm" style="background:#e0f2fe; color:#0369a1; padding:2px 7px;" onclick="addEmptyScanRow()">+ Add Row</button>
+        </div>
+        <table class="scan-preview-table">
+          <thead>
+            <tr><th style="width:22px;">#</th><th style="width:74px;">PM / Loc</th><th>1st (EmpNo/SLPA)</th><th>2nd (EmpNo/SLPA)</th><th style="width:24px;">✕</th></tr>
+          </thead>
+          <tbody id="scanPreviewBody"></tbody>
+        </table>
+        <div class="form-group" style="margin-bottom:6px;">
+          <label for="scanApplyMode" style="font-size:11px;">Update Mode:</label>
+          <select id="scanApplyMode" class="form-input" style="padding:6px 8px; font-size:12px;">
+            <option value="merge">Merge (Add / Update existing records)</option>
+            <option value="replace">Replace All (Clear existing &amp; apply this list)</option>
+          </select>
+        </div>
+      </div>
+      <div class="dial-actions">
+        <button type="button" class="dial-cancel" onclick="closeScanModal()">Cancel</button>
+        <button type="button" class="dial-enter" id="scanApplyBtn" onclick="applyScannedRows()" disabled>✓ Update Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialPadModal" class="modal-backdrop">
+    <div class="dial-modal">
+      <div class="dial-title" id="dialModalTitle">Enter Prime Mover Number</div>
+      <input type="text" id="dialDisplayInput" class="dial-display-input" placeholder="-" oninput="handleDialTextInput(this.value)">
+      <div id="dialDutyPresets" class="dial-duty-presets hidden">
+        <button type="button" class="dial-preset-btn" onclick="selectDialPreset('D.Pool JCT')">D.Pool JCT</button>
+        <button type="button" class="dial-preset-btn" onclick="selectDialPreset('D.Pool ECT')">D.Pool ECT</button>
+        <button type="button" class="dial-preset-btn" onclick="selectDialPreset('Operation')">Operation</button>
+      </div>
+      <div id="dialTypePreview" class="dial-type-preview"></div>
+      <div class="dial-grid">
+        <button type="button" class="dial-key" onclick="dialPress('1')">1</button>
+        <button type="button" class="dial-key" onclick="dialPress('2')">2</button>
+        <button type="button" class="dial-key" onclick="dialPress('3')">3</button>
+        <button type="button" class="dial-key" onclick="dialPress('4')">4</button>
+        <button type="button" class="dial-key" onclick="dialPress('5')">5</button>
+        <button type="button" class="dial-key" onclick="dialPress('6')">6</button>
+        <button type="button" class="dial-key" onclick="dialPress('7')">7</button>
+        <button type="button" class="dial-key" onclick="dialPress('8')">8</button>
+        <button type="button" class="dial-key" onclick="dialPress('9')">9</button>
+        <button type="button" class="dial-key key-clear" onclick="dialClear()">C</button>
+        <button type="button" class="dial-key" onclick="dialPress('0')">0</button>
+        <button type="button" class="dial-key key-back" onclick="dialBackspace()">⌫</button>
+      </div>
+      <div class="dial-actions">
+        <button type="button" class="dial-cancel" onclick="closeDialPad()">Cancel</button>
+        <button type="button" class="dial-enter" id="dialEnterBtn" onclick="submitDialPad()">✓ Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="expiredAlertModal" class="modal-backdrop">
+    <div class="dial-modal exp-modal-box">
+      <div class="exp-modal-title">⚠️ DRIVING LICENCE EXPIRED</div>
+      <div id="expiredAlertBody" class="exp-modal-body"></div>
+      <button type="button" class="exp-ok-btn" onclick="closeExpiredAlertModal()">OK</button>
+    </div>
+  </div>
+
+  <div id="msgModal" class="modal-backdrop">
+    <div class="msg-modal-box">
+      <div class="dial-title" id="msgModalTitle">📢 Send Message to All Drivers</div>
+      <div class="form-group">
+        <label for="msgRecipient">To:</label>
+        <select id="msgRecipient" class="form-input" disabled></select>
+      </div>
+      <div class="form-group">
+        <label for="msgText">Text Message:</label>
+        <textarea id="msgText" class="form-input" rows="2" placeholder="Type your message here (or attach an audio note below)..."></textarea>
+      </div>
+      <div class="voice-rec-box">
+        <label style="margin-bottom:5px; color:#0b3d91;">🔊 Voice Audio Attachment:</label>
+        <input type="file" id="voiceAudioFileInput" accept="audio/*" class="hidden" onchange="handleVoiceFileSelected(this)">
+        <div class="voice-rec-controls">
+          <button type="button" class="btn-voice-file" onclick="document.getElementById('voiceAudioFileInput').click()">📎 Attach Audio File</button>
+        </div>
+        <div id="voicePreviewWrap" class="voice-preview-row hidden">
+          <audio id="voicePreviewAudio" class="voice-audio-player" controls></audio>
+          <button type="button" class="btn-voice-del" title="Remove audio" onclick="clearRecordedVoice()">🗑️</button>
+        </div>
+      </div>
+      <div class="dial-actions">
+        <button type="button" class="dial-cancel" onclick="closeMsgModal()">Close</button>
+        <button type="button" class="dial-enter" id="msgSubmitBtn" onclick="submitMessage()">➤ Send</button>
+      </div>
+      <div class="sent-msg-history-wrap">
+        <div class="sent-msg-history-title">
+          <span>📨 Sent Messages (<span id="sentMsgCountBadge">0</span>) · <span style="font-size:9.5px; color:#627d98; font-weight:600;">Hides from app after 24h</span></span>
+          <button type="button" id="deleteAllMyMsgsBtn" class="btn-del-all-msgs hidden" onclick="confirmDeleteAllMyMessages()">🗑️ Delete All</button>
+        </div>
+        <div id="sentMsgList" class="sent-msg-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    // =========================================================================
+    const WEB_APP_URL = "YOUR_WEB_APP_URL_HERE";
+
+    async function callAppsScriptApi(action, args) {
+      const cleanUrl = String(WEB_APP_URL || "").trim();
+      if (!cleanUrl || cleanUrl.indexOf("https://script.google.com/macros/s/AKfycbyXozcBlS_75rVD37tVvB-yp1gjFWO2n6hrR57r7kDj0JDiGfVqj0zmncZ2Dagfwd6AaQ/exec") !== -1) {
+        throw new Error("Please set your Google Apps Script Web App URL in index.html.");
+      }
+
+      const payload = JSON.stringify({
+        action: String(action || ""),
+        args: Array.isArray(args) ? args : []
+      });
+
+      const response = await fetch(cleanUrl, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload
+      });
+
+      const rawText = await response.text();
+      if (!response.ok) {
+        throw new Error("Server connection error (" + response.status + ")");
+      }
+
+      let json = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error("Invalid server response format.");
+      }
+
+      if (!json || json.ok === false) {
+        throw new Error((json && json.error) || "Unknown server error.");
+      }
+      return json.data;
+    }
+
+    function createScriptRunner(successCb, failureCb) {
+      return new Proxy({}, {
+        get: function(_, methodName) {
+          if (methodName === "withSuccessHandler") {
+            return function(fn) { return createScriptRunner(fn, failureCb); };
+          }
+          if (methodName === "withFailureHandler") {
+            return function(fn) { return createScriptRunner(successCb, fn); };
+          }
+          return function(...args) {
+            callAppsScriptApi(String(methodName), args)
+              .then(res => { if (typeof successCb === "function") successCb(res); })
+              .catch(err => { if (typeof failureCb === "function") failureCb(err); });
+          };
+        }
+      });
+    }
+
+    if (typeof window.google === "undefined" || !window.google.script || !window.google.script.run) {
+      window.google = {
+        script: {
+          get run() {
+            return createScriptRunner(null, null);
+          }
+        }
+      };
+    }
+
+    const STORAGE_KEY = "pm_tracker_logged_in_user_v7";
+    const SEEN_MSGS_STORAGE_KEY = "pm_tracker_seen_driver_msgs_v1";
+    const STATUS_OPTIONS = ["Working", "Work shop", "Break down", "Other"];
+    const LXE_OPTIONS = ["Yes", "No", "No work"];
+    const AUTO_REFRESH_MS = 20000;
+    const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+    const CALL_CONTACTS = [
+      { label: "E.Q JCT",    phone: "0112483335" },
+      { label: "E.Q ECT",    phone: "0112483147" },
+      { label: "Operation",  phone: "0112483223" },
+      { label: "Supervisor", phone: "0718235545" }
+    ];
+
+    let currentUser = null;
+    let allocationRows = [];
+    let driverUsersList = [];
+    let allMessages = [];
+    let empNoMap = {};
+    let exactCodeMap = {};
+    let empNoByNameMap = {};
+    let licenseMap = {};
+    let pmInfoMap = {};
+    let driverLoginMap = {};
+    let dutyWindowInfo = { activeTurn: 1, windowStartMs: 0, label: "" };
+    let hasConfiguredPmList = false;
+    let scannedRows = [];
+    let serverTodayDate = "";
+    let currentFilter = "all";
+    let autoRefreshTimer = null;
+    let isSaving = false;
+    let toastTimer = null;
+    let resetConfirmTimer = null;
+    let resetArmed = false;
+
+    let delAllMsgsTimer = null;
+    let delAllMsgsArmed = false;
+
+    let dialTargetIdx = null;
+    let dialValue = "";
+    let lastAlertedExpiredSig = "";
+    let slpaTargetContext = null;
+    let recordedVoiceDataUrl = "";
+
+    document.addEventListener("contextmenu", (e) => {
+      const tag = e.target.tagName;
+      if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+    });
+
+    document.addEventListener("click", (e) => {
+      const popup = document.getElementById("slpaQuickPopup");
+      if (popup && popup.style.display === "flex") {
+        if (!popup.contains(e.target) && (!slpaTargetContext || e.target !== slpaTargetContext.el)) {
+          hideSlpaQuickPopup();
+        }
+      }
+    });
+
+    window.addEventListener("beforeprint", () => {
+      if (currentUser && currentUser.level !== "Driver") {
+        document.getElementById("printReportArea").innerHTML = buildPrintReportHtml();
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const now = new Date();
+      serverTodayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      document.getElementById("headerDate").textContent = serverTodayDate;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlUser = String(urlParams.get("u") || "").trim();
+      const urlPass = String(urlParams.get("p") || "").trim();
+
+      if (urlUser && urlPass) {
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        document.getElementById("loginUser").value = urlUser;
+        document.getElementById("loginPass").value = urlPass;
+        handleLogin();
+        return;
+      }
+
+      const savedUser = localStorage.getItem(STORAGE_KEY);
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          if (currentUser && currentUser.username && currentUser.level && currentUser.sessionId) showDashboard();
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch (e) { localStorage.removeItem(STORAGE_KEY); }
+      }
+    });
+
+    function requestDriverNotificationPermission() {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        try {
+          Notification.requestPermission().then(() => {
+            if (currentUser && currentUser.level === "Driver") renderLevel3Messages();
+          });
+        } catch (e) {}
+      }
+    }
+
+    function playNotificationSoundAndVibrate() {
+      try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(880, now);
+        gain1.gain.setValueAtTime(0.18, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc1.connect(gain1); gain1.connect(ctx.destination);
+        osc1.start(now); osc1.stop(now + 0.18);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(1174.66, now + 0.19);
+        gain2.gain.setValueAtTime(0.2, now + 0.19);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc2.connect(gain2); gain2.connect(ctx.destination);
+        osc2.start(now + 0.19); osc2.stop(now + 0.45);
+      } catch (e) {}
+    }
+
+    function getSeenDriverMsgMap() {
+      try { return JSON.parse(localStorage.getItem(SEEN_MSGS_STORAGE_KEY) || "{}") || {}; }
+      catch (e) { return {}; }
+    }
+
+    function saveSeenDriverMsgMap(map) {
+      try {
+        const keys = Object.keys(map);
+        if (keys.length > 150) keys.slice(0, keys.length - 150).forEach(k => delete map[k]);
+        localStorage.setItem(SEEN_MSGS_STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function notifyDriverOfNewMessages(myMsgs, myName, myUser) {
+      if (!currentUser || currentUser.level !== "Driver" || !Array.isArray(myMsgs) || myMsgs.length === 0) return;
+      const seenMap = getSeenDriverMsgMap();
+      const userPrefix = normalizeKey(currentUser.username || currentUser.driverName);
+      let newlyArrived = [];
+
+      myMsgs.forEach(m => {
+        if (isMessageReadByDriver(m, myName, myUser)) return;
+        const msgKey = `${userPrefix}|${m.time}|${m.to}|${m.sentBy}|${(m.text || "").slice(0, 20)}`;
+        if (!seenMap[msgKey]) { seenMap[msgKey] = Date.now(); newlyArrived.push(m); }
+      });
+
+      if (newlyArrived.length === 0) return;
+      saveSeenDriverMsgMap(seenMap);
+      playNotificationSoundAndVibrate();
+
+      const latest = newlyArrived[0];
+      const senderLabel = latest.sentBy || "Supervisor";
+      const bodyText = latest.text ? `${senderLabel}: ${latest.text}` : `${senderLabel}: 🔊 Voice Message`;
+      showToast(`📩 නව පණිවිඩයක් ලැබී ඇත! (${senderLabel})`, "info");
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          const notif = new Notification("📩 නව පණිවිඩයක් - PM Tracker", {
+            body: bodyText, tag: `pm-msg-${latest.row}-${latest.time}`, renotify: true
+          });
+          notif.onclick = function() { window.focus(); notif.close(); };
+        } catch (e) {}
+      }
+    }
+
+    function buildPrintReportHtml() {
+      const dateStr = document.getElementById("headerDate").textContent || serverTodayDate || "";
+      const generatedTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      let primeMoversCount = 0, slpa12Count = 0, slpa34Count = 0;
+      let dPoolJctCount = 0, dPoolEctCount = 0, operationOfficeCount = 0, totalDriversCount = 0;
+
+      allocationRows.forEach(r => {
+        const cleanPm = String(r.pmNo || "").trim();
+        const isRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(cleanPm);
+        const t1 = String(r.turn1 || "").trim(), t2 = String(r.turn2 || "").trim();
+        const hasT1Driver = isDriverEntry(t1), hasT2Driver = isDriverEntry(t2);
+        const rowDrivers = (hasT1Driver ? 1 : 0) + (hasT2Driver ? 1 : 0);
+
+        if (isRealPm && hasT1Driver) primeMoversCount++;
+        totalDriversCount += rowDrivers;
+
+        if (normalizeTurnNote(t1) === "SLPA 1 & 2") slpa12Count++;
+        if (normalizeTurnNote(t2) === "SLPA 1 & 2") slpa12Count++;
+        if (normalizeTurnNote(t1) === "SLPA 3 & 4") slpa34Count++;
+        if (normalizeTurnNote(t2) === "SLPA 3 & 4") slpa34Count++;
+
+        if (!isRealPm && cleanPm !== "") {
+          const locLow = cleanPm.toLowerCase();
+          if (locLow.indexOf("jct") !== -1) dPoolJctCount += rowDrivers;
+          else if (locLow.indexOf("ect") !== -1) dPoolEctCount += rowDrivers;
+          else if (locLow.indexOf("operation") !== -1) operationOfficeCount += rowDrivers;
+        }
+      });
+
+      const recordedRows = allocationRows
+        .map((r, idx) => ({ ...r, _dispNo: r.rowNo || String(idx + 1) }))
+        .filter(r => String(r.pmNo || "").trim() !== "" || String(r.pmType || "").trim() !== "" || String(r.pmFleet || "").trim() !== "" || String(r.turn1 || "").trim() !== "" || String(r.turn2 || "").trim() !== "");
+
+      const rowCount = recordedRows.length;
+      const cellPad = rowCount > 30 ? "1.5px 5px" : (rowCount > 20 ? "3px 6px" : "4.5px 7px");
+      const fontSize = rowCount > 30 ? "8.5px" : (rowCount > 20 ? "9.5px" : "10.5px");
+
+      const formatDriverPrintCell = (name, empNo) => {
+        const cleanName = String(name || "").trim();
+        if (!cleanName) return `<span class="print-empty-dash">—</span>`;
+        if (isAllowedSpecialTurn(cleanName)) return `<span class="print-slpa-pill">${escapeHtml(cleanName)}</span>`;
+        const badge = empNo ? `<span class="print-emp-pill">${escapeHtml(empNo)}</span>` : "";
+        return `${badge}<span class="print-drv-name">${escapeHtml(cleanName)}</span>`;
+      };
+
+      let rowsHtml = recordedRows.length === 0
+        ? `<tr><td colspan="5" style="text-align:center; padding:16px; color:#64748b; font-style:italic;">No deployment records available for the selected date.</td></tr>`
+        : recordedRows.map(r => {
+            const cleanPm = String(r.pmNo || "").trim();
+            const isRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(cleanPm);
+            const fleetText = isRealPm ? String(r.pmFleet || "").trim() : cleanPm;
+            const typeText = isRealPm ? String(r.pmType || "").trim() : "";
+            const e1 = r.turn1EmpNo || getEmpNoForDriver(r.turn1);
+            const e2 = r.turn2EmpNo || getEmpNoForDriver(r.turn2);
+            const typeHtml = typeText ? `<span class="print-type-pill ${typeText.toLowerCase() === "ud" ? "pt-ud" : "pt-tb"}">${escapeHtml(typeText)}</span>` : `<span class="print-empty-dash">—</span>`;
+            const fleetHtml = fleetText ? `<span class="${isRealPm ? "print-fleet-txt" : "print-loc-pill"}">${escapeHtml(fleetText)}</span>` : `<span class="print-empty-dash">—</span>`;
+            return `<tr>
+              <td style="text-align:center; font-weight:700; color:#334155; padding:${cellPad}; font-size:${fontSize};">${escapeHtml(r._dispNo)}</td>
+              <td style="text-align:center; padding:${cellPad}; font-size:${fontSize};">${fleetHtml}</td>
+              <td style="text-align:center; padding:${cellPad}; font-size:${fontSize};">${typeHtml}</td>
+              <td style="padding:${cellPad}; font-size:${fontSize};">${formatDriverPrintCell(r.turn1, e1)}</td>
+              <td style="padding:${cellPad}; font-size:${fontSize};">${formatDriverPrintCell(r.turn2, e2)}</td>
+            </tr>`;
+          }).join("");
+
+      const summaryItems = [
+        { label: "Prime Movers", val: primeMoversCount, highlight: true },
+        { label: "S.L.P.A. 1 & 2", val: slpa12Count, highlight: false },
+        { label: "S.L.P.A. 3 & 4", val: slpa34Count, highlight: false },
+        { label: "Driving Pool JCT", val: dPoolJctCount, highlight: false },
+        { label: "Driving Pool ECT", val: dPoolEctCount, highlight: false },
+        { label: "Operation Office", val: operationOfficeCount, highlight: false },
+        { label: "Total Drivers", val: totalDriversCount, highlight: true }
+      ];
+
+      const summaryCardsHtml = summaryItems.map(item => `
+        <div class="print-kpi-card ${item.highlight ? "kpi-accent" : ""}">
+          <div class="print-kpi-lbl">${item.label}</div>
+          <div class="print-kpi-num">${item.val}</div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="print-doc-frame">
+          <div class="print-exec-header">
+            <div class="print-exec-left">
+              <div class="print-org-name">SRI LANKA PORTS AUTHORITY</div>
+              <div class="print-dept-name">MANPOWER MUSTER POINT · OPERATIONS DIVISION</div>
+              <div class="print-doc-title">DAILY PRIME MOVER &amp; DRIVER DEPLOYMENT SHEET</div>
+            </div>
+            <div class="print-exec-right">
+              <div class="print-meta-box">
+                <div class="print-meta-row"><span>DATE</span><strong>${escapeHtml(dateStr)}</strong></div>
+                <div class="print-meta-row"><span>ACTIVE ROWS</span><strong>${recordedRows.length}</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="print-kpi-strip">${summaryCardsHtml}</div>
+          <table class="print-clean-table">
+            <colgroup>
+              <col style="width:6%;"><col style="width:15%;"><col style="width:12%;"><col style="width:33.5%;"><col style="width:33.5%;">
+            </colgroup>
+            <thead><tr><th>#</th><th>Fleet</th><th>Type</th><th>1st Turn</th><th>2nd Turn</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div class="print-sys-footer">
+            <span>System-Generated Official Document — Sri Lanka Ports Authority (No physical signature required)</span>
+            <span>Printed: ${escapeHtml(dateStr)} · ${escapeHtml(generatedTime)}</span>
+          </div>
+        </div>`;
+    }
+
+    function handlePrintAndSave() {
+      hideSlpaQuickPopup();
+      document.getElementById("printReportArea").innerHTML = buildPrintReportHtml();
+      const prevTitle = document.title;
+      const dateStr = document.getElementById("headerDate").textContent || serverTodayDate || "Report";
+      document.title = `PM_Allocation_${dateStr}`;
+      setTimeout(() => { window.print(); setTimeout(() => { document.title = prevTitle; }, 1000); }, 150);
+    }
+
+    function pruneExpiredLocalMessages() {
+      const nowMs = Date.now();
+      allMessages = (allMessages || []).filter(m => !(m.createdMs > 0 && (nowMs - m.createdMs) >= MESSAGE_TTL_MS));
+    }
+    function getEmpNoForDriver(driverName) {
+      const clean = String(driverName || "").trim();
+      if (!clean || isAllowedSpecialTurn(clean)) return "";
+      return empNoByNameMap[normalizeKey(clean)] || "";
+    }
+    function isActualPrimeMover(pmNo) {
+      const clean = String(pmNo || "").trim();
+      if (!clean) return false;
+      if (!hasConfiguredPmList) return true;
+      return Object.prototype.hasOwnProperty.call(pmInfoMap, normalizeKey(clean));
+    }
+    function buildDriverHeaderLabel() {
+      const fp = String(currentUser.fingerprintId || "").trim();
+      return `${currentUser.driverName} (${currentUser.username}) · ${fp ? `FP ID: ${fp}` : "Driver"}`;
+    }
+    function handleVoiceFileSelected(inputEl) {
+      if (!inputEl.files || !inputEl.files[0]) return;
+      const file = inputEl.files[0];
+      if (file.size > 35000) { showToast("File is too large (select a short voice note under 35KB).", "error"); inputEl.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = String(ev.target.result || "");
+        if (dataUrl.length > 48500) { showToast("Audio file is too large.", "error"); return; }
+        recordedVoiceDataUrl = dataUrl;
+        document.getElementById("voicePreviewAudio").src = recordedVoiceDataUrl;
+        document.getElementById("voicePreviewWrap").classList.remove("hidden");
+        showToast("Audio file attached!", "success");
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearRecordedVoice() {
+      recordedVoiceDataUrl = "";
+      const fInp = document.getElementById("voiceAudioFileInput");
+      if (fInp) fInp.value = "";
+      const audioEl = document.getElementById("voicePreviewAudio");
+      if (audioEl) { audioEl.pause(); audioEl.removeAttribute("src"); }
+      const wrap = document.getElementById("voicePreviewWrap");
+      if (wrap) wrap.classList.add("hidden");
+    }
+    function recomputeRowDutyLoginFlags(r) {
+      const activeTurn = Number(dutyWindowInfo.activeTurn || 1);
+      const winStart = Number(dutyWindowInfo.windowStartMs || 0);
+      const t1 = String(r.turn1 || "").trim(), t2 = String(r.turn2 || "").trim();
+      const t1OnDuty = isDriverEntry(t1) && activeTurn === 1;
+      const t2OnDuty = isDriverEntry(t2) && activeTurn === 2;
+      const t1Last = Number(driverLoginMap[normalizeKey(t1)] || 0);
+      const t2Last = Number(driverLoginMap[normalizeKey(t2)] || 0);
+      r.turn1NotLoggedIn = t1OnDuty && !(winStart > 0 && t1Last >= winStart);
+      r.turn2NotLoggedIn = t2OnDuty && !(winStart > 0 && t2Last >= winStart);
+    }
+    function handleTurnInputTyping(el, contextType, idx, field) {
+      const val = String(el.value || "").trim().toLowerCase();
+      if (val.startsWith("sl") && !isAllowedSpecialTurn(val)) {
+        slpaTargetContext = { el: el, contextType: contextType, idx: idx, field: field };
+        showSlpaQuickPopup(el);
+      } else hideSlpaQuickPopup();
+    }
+    function showSlpaQuickPopup(el) {
+      const popup = document.getElementById("slpaQuickPopup");
+      if (!popup || !el) return;
+      popup.style.display = "flex";
+      const rect = el.getBoundingClientRect();
+      const popW = popup.offsetWidth || 150, popH = popup.offsetHeight || 105;
+      let left = Math.max(8, Math.min(rect.left, window.innerWidth - popW - 8));
+      let top = rect.bottom + 4;
+      if (top + popH > window.innerHeight - 8) top = Math.max(8, rect.top - popH - 4);
+      popup.style.left = left + "px"; popup.style.top = top + "px";
+    }
+    function hideSlpaQuickPopup() {
+      const popup = document.getElementById("slpaQuickPopup");
+      if (popup) popup.style.display = "none";
+      slpaTargetContext = null;
+    }
+    function selectSlpaQuickOption(chosenText) {
+      if (!slpaTargetContext) return;
+      const { el, contextType, idx, field } = slpaTargetContext;
+      hideSlpaQuickPopup();
+      if (el) el.value = chosenText;
+      if (contextType === "table" && el) { el.blur(); handleInlineChange(idx, field, el); }
+      else if (contextType === "scan") updateScannedRow(idx, field, chosenText);
+    }
+    function normalizeKey(str) { return String(str || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+    function compactKey(str) { return String(str || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase(); }
+    function normalizeTurnNote(val) {
+      const s = String(val || "").replace(/\s+/g, " ").trim();
+      const compact = s.replace(/\s+/g, "").toUpperCase();
+      if (compact === "SLPA1&2" || compact === "SLPA12") return "SLPA 1 & 2";
+      if (compact === "SLPA3&4" || compact === "SLPA34") return "SLPA 3 & 4";
+      return s;
+    }
+    function isAllowedSpecialTurn(val) { const norm = normalizeTurnNote(val); return norm === "SLPA 1 & 2" || norm === "SLPA 3 & 4"; }
+    function isDriverEntry(val) { const s = String(val || "").trim(); return s !== "" && !isAllowedSpecialTurn(s); }
+    function getLevelDisplayLabel(level) { return String(level || "").trim() || "Equipment controller"; }
+    function getPmTypeColorClass(pmType) {
+      const t = String(pmType || "").trim().toLowerCase();
+      if (t === "ud") return "pm-type-ud";
+      if (t === "terberg" || t === "turburg") return "pm-type-tb";
+      return "pm-type-other";
+    }
+    function renderSplitTypeFleetHtml(pmNo, pmType, pmFleet, turn1, turn2) {
+      if (!isActualPrimeMover(pmNo)) return `<div class="cell-split-top"></div><div class="cell-split-bot"></div>`;
+      const hasAnyTurn = String(turn1 || "").trim() !== "" || String(turn2 || "").trim() !== "";
+      const topHtml = pmType ? `<span class="pm-type-tag ${getPmTypeColorClass(pmType)}">${escapeHtml(pmType)}</span>` : "";
+      const botHtml = (hasAnyTurn && pmFleet) ? escapeHtml(pmFleet) : "";
+      return `<div class="cell-split-top">${topHtml}</div><div class="cell-split-bot">${botHtml}</div>`;
+    }
+    function renderL3PmButtonHtml(pmNo, pmType, pmFleet, isRealPm) {
+      const cleanPm = String(pmNo || "").trim();
+      const real = (isRealPm !== undefined) ? Boolean(isRealPm) : isActualPrimeMover(cleanPm);
+      if (!real) {
+        return cleanPm ? `<div style="font-size:11.5px; line-height:1.2;">${escapeHtml(cleanPm)}</div><span class="l3-pm-fleet" style="font-size:8.5px;">Duty Location</span>` : `<div style="font-size:11.5px;">On Duty</div>`;
+      }
+      let extra = "";
+      if (pmType) extra += `<span class="l3-pm-type ${getPmTypeColorClass(pmType)}">${escapeHtml(pmType)}</span>`;
+      if (pmFleet) extra += `<span class="l3-pm-fleet">${escapeHtml(pmFleet)}</span>`;
+      return `<div>${escapeHtml(cleanPm)}</div>` + extra;
+    }
+    function isNotRequiredVal(val) { return String(val || "").trim().toLowerCase() === "not required"; }
+    function isDateExpiredVal(val, today) {
+      const s = String(val || "").trim();
+      if (!s || isNotRequiredVal(s) || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+      return s < today;
+    }
+    function isAnyModalOpen() {
+      return dialTargetIdx !== null || document.getElementById("msgModal").style.display === "flex" || document.getElementById("expiredAlertModal").style.display === "flex" || document.getElementById("scanModal").style.display === "flex";
+    }
+    function isAudioPlaying() {
+      const audios = document.querySelectorAll("audio");
+      for (let i = 0; i < audios.length; i++) { if (!audios[i].paused && !audios[i].ended) return true; }
+      return false;
+    }
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      autoRefreshTimer = setInterval(() => {
+        if (!currentUser || isSaving || isAnyModalOpen() || isAudioPlaying()) return;
+        const el = document.activeElement;
+        if (el && (el.classList.contains("cell-input") || el.classList.contains("cell-select"))) return;
+        loadData(true, false);
+      }, AUTO_REFRESH_MS);
+    }
+    function stopAutoRefresh() { if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; } }
+
+    function resolveDriverInBrowser(rawCode) {
+      const raw = String(rawCode || "").trim();
+      if (!raw) return { name: "", matched: false, raw: "", expired: false };
+      if (isAllowedSpecialTurn(raw)) return { name: normalizeTurnNote(raw), matched: true, raw: raw, expired: false };
+      const k = normalizeKey(raw), ck = compactKey(raw);
+      const isShiftB = /\(\s*b\s*\)|\bb\b/i.test(raw);
+      const digits = raw.replace(/\D/g, ""), noZero = digits ? String(Number(digits)) : "";
+      let matchedName = empNoMap[k] || empNoMap[ck] || "";
+      if (!matchedName && digits) matchedName = isShiftB ? (empNoMap[noZero + "b"] || empNoMap[digits.padStart(2, "0") + "b"] || "") : (empNoMap[digits] || empNoMap[noZero] || "");
+      if (!matchedName) matchedName = exactCodeMap[k] || exactCodeMap[ck] || "";
+      const finalName = matchedName || raw;
+      const exp = licenseMap[normalizeKey(finalName)] || "";
+      const today = serverTodayDate || document.getElementById("headerDate").textContent;
+      return { name: finalName, matched: Boolean(matchedName), raw: raw, expired: isDateExpiredVal(exp, today) };
+    }
+
+    function openScanModal() {
+      if (!currentUser || currentUser.level !== "Supervisor") return;
+      hideSlpaQuickPopup(); scannedRows = [];
+      document.getElementById("scanCameraInput").value = ""; document.getElementById("scanGalleryInput").value = "";
+      document.getElementById("scanThumbWrap").classList.add("hidden"); document.getElementById("scanPreviewSection").classList.add("hidden");
+      document.getElementById("scanStatusBox").style.display = "none"; document.getElementById("scanApplyBtn").disabled = true;
+      document.getElementById("scanModal").style.display = "flex";
+    }
+    function closeScanModal() { hideSlpaQuickPopup(); document.getElementById("scanModal").style.display = "none"; }
+    function setScanStatus(msg, type) { const box = document.getElementById("scanStatusBox"); box.textContent = msg; box.className = "scan-status-box scan-status-" + type; box.style.display = "block"; }
+    function openQuickEmpNoEntry() {
+      document.getElementById("scanThumbWrap").classList.add("hidden"); document.getElementById("scanStatusBox").style.display = "none";
+      if (scannedRows.length === 0) { for (let i = 0; i < 4; i++) scannedRows.push({ pmNo: "", turn1: "", turn2: "", turn1Raw: "", turn2Raw: "", turn1Matched: false, turn2Matched: false, turn1Expired: false, turn2Expired: false }); }
+      renderScanPreviewTable(); document.getElementById("scanPreviewSection").classList.remove("hidden");
+    }
+
+    function compressImageToBase64(file, maxDim, quality, onSuccess, onError) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) { if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; } else { w = Math.round((w * maxDim) / h); h = maxDim; } }
+          const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          onSuccess(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = () => onError("Unable to read this image format.");
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => onError("Error reading file.");
+      reader.readAsDataURL(file);
+    }
+
+    async function runBrowserFallbackOcr(dataUrl) {
+      try {
+        if (typeof Tesseract === "undefined") { openQuickEmpNoEntry(); return; }
+        setScanStatus("⏳ Reading numbers from photo via Browser OCR...", "loading");
+        const result = await Tesseract.recognize(dataUrl, "eng");
+        const lines = ((result?.data?.text) || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const pmMapGrouped = {}, orderedPmKeys = [];
+        lines.forEach(line => {
+          const tokens = line.match(/SLPA\s*[13]\s*&?\s*[24]|[0-9]{1,3}\s*\(?B\)?|[A-Za-z]{2,4}[0-9]{1,4}|[0-9]{1,4}/gi) || [];
+          if (tokens.length < 2) return;
+          let foundPm = ""; const foundDrivers = [];
+          tokens.forEach(tok => {
+            const cleanTok = tok.trim(), pk = normalizeKey(cleanTok);
+            if (!foundPm && Object.prototype.hasOwnProperty.call(pmInfoMap, pk)) foundPm = pmInfoMap[pk].pmNo;
+            else { const drv = resolveDriverInBrowser(cleanTok); if (drv.matched) foundDrivers.push(drv); }
+          });
+          if (foundPm && foundDrivers.length > 0) {
+            const pKey = normalizeKey(foundPm);
+            if (!pmMapGrouped[pKey]) {
+              pmMapGrouped[pKey] = { pmNo: foundPm, turn1: foundDrivers[0].name, turn1Raw: foundDrivers[0].raw, turn1Matched: true, turn1Expired: foundDrivers[0].expired, turn2: foundDrivers[1] ? foundDrivers[1].name : "", turn2Raw: foundDrivers[1] ? foundDrivers[1].raw : "", turn2Matched: Boolean(foundDrivers[1]), turn2Expired: foundDrivers[1] ? foundDrivers[1].expired : false };
+              orderedPmKeys.push(pKey);
+            } else if (!pmMapGrouped[pKey].turn2 && (isAllowedSpecialTurn(foundDrivers[0].name) || pmMapGrouped[pKey].turn1 !== foundDrivers[0].name)) {
+              pmMapGrouped[pKey].turn2 = foundDrivers[0].name; pmMapGrouped[pKey].turn2Raw = foundDrivers[0].raw; pmMapGrouped[pKey].turn2Matched = true; pmMapGrouped[pKey].turn2Expired = foundDrivers[0].expired;
+            }
+          }
+        });
+        const parsedRows = orderedPmKeys.map(k => pmMapGrouped[k]);
+        if (parsedRows.length > 0) {
+          scannedRows = parsedRows; setScanStatus(`✅ ${parsedRows.length} row(s) detected!`, "ok");
+          renderScanPreviewTable(); document.getElementById("scanPreviewSection").classList.remove("hidden"); document.getElementById("scanApplyBtn").disabled = false;
+        } else { setScanStatus("⚠️ Enter PM No / Location and Emp No in the table below:", "error"); openQuickEmpNoEntry(); }
+      } catch (err) { openQuickEmpNoEntry(); }
+    }
+
+    function handleScanFileSelected(inputEl) {
+      if (!inputEl.files || !inputEl.files[0]) return;
+      setScanStatus("⏳ Analyzing photo...", "loading"); document.getElementById("scanPreviewSection").classList.add("hidden"); document.getElementById("scanApplyBtn").disabled = true;
+      compressImageToBase64(inputEl.files[0], 1024, 0.75, (dataUrl) => {
+        document.getElementById("scanThumbImg").src = dataUrl; document.getElementById("scanThumbWrap").classList.remove("hidden");
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success) { scannedRows = res.rows || []; setScanStatus("✅ " + res.message, "ok"); renderScanPreviewTable(); document.getElementById("scanPreviewSection").classList.remove("hidden"); document.getElementById("scanApplyBtn").disabled = (scannedRows.length === 0); }
+            else runBrowserFallbackOcr(dataUrl);
+          })
+          .withFailureHandler(() => runBrowserFallbackOcr(dataUrl))
+          .processRosterPhoto(dataUrl, "image/jpeg", currentUser.level);
+      }, (errMsg) => setScanStatus("⚠️ " + errMsg, "error"));
+    }
+
+    function renderScanPreviewTable() {
+      const tbody = document.getElementById("scanPreviewBody"); tbody.innerHTML = "";
+      const seenNames = {}; let hasDuplicateError = false;
+      scannedRows.forEach((r, idx) => {
+        const pmKey = normalizeKey(r.pmNo), pmInfo = pmInfoMap[pmKey] || null;
+        const pmTag = pmInfo ? `<span class="scan-sub-tag" style="color:#1b5e20;">${escapeHtml(pmInfo.type)} | ${escapeHtml(pmInfo.fleet)}</span>` : (pmKey ? `<span class="scan-sub-tag" style="color:#0369a1;">Duty Location</span>` : "");
+        const k1 = normalizeKey(r.turn1), sp1 = isAllowedSpecialTurn(r.turn1);
+        let dup1 = false; if (k1 !== "" && !sp1) { if (seenNames[k1]) { dup1 = true; hasDuplicateError = true; } else seenNames[k1] = true; }
+        const k2 = normalizeKey(r.turn2), sp2 = isAllowedSpecialTurn(r.turn2);
+        let dup2 = false; if (k2 !== "" && !sp2) { if (seenNames[k2]) { dup2 = true; hasDuplicateError = true; } else seenNames[k2] = true; }
+        const emp1 = getEmpNoForDriver(r.turn1), emp2 = getEmpNoForDriver(r.turn2);
+        const t1Tag = dup1 ? `<span class="scan-sub-tag" style="color:#c62828;">⚠️ Duplicate</span>` : (r.turn1Expired ? `<span class="scan-sub-tag" style="color:#c62828;">⚠️ Expired</span>` : (emp1 ? `<span class="scan-sub-tag" style="color:#0369a1;">Emp: ${escapeHtml(emp1)}</span>` : ""));
+        const t2Tag = dup2 ? `<span class="scan-sub-tag" style="color:#c62828;">⚠️ Duplicate</span>` : (r.turn2Expired ? `<span class="scan-sub-tag" style="color:#c62828;">⚠️ Expired</span>` : (emp2 ? `<span class="scan-sub-tag" style="color:#0369a1;">Emp: ${escapeHtml(emp2)}</span>` : ""));
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td style="text-align:center; font-weight:700;">${idx + 1}</td>
+          <td><input type="text" class="scan-cell-inp" placeholder="PM / Loc" value="${escapeHtml(r.pmNo)}" onchange="updateScannedRow(${idx}, 'pmNo', this.value)">${pmTag}</td>
+          <td><input type="text" class="scan-cell-inp ${dup1 ? "invalid-cell" : ""}" placeholder="EmpNo/SL" value="${escapeHtml(r.turn1)}" oninput="handleTurnInputTyping(this, 'scan', ${idx}, 'turn1')" onchange="updateScannedRow(${idx}, 'turn1', this.value)">${t1Tag}</td>
+          <td><input type="text" class="scan-cell-inp ${dup2 ? "invalid-cell" : ""}" placeholder="EmpNo/SL" value="${escapeHtml(r.turn2)}" oninput="handleTurnInputTyping(this, 'scan', ${idx}, 'turn2')" onchange="updateScannedRow(${idx}, 'turn2', this.value)">${t2Tag}</td>
+          <td style="text-align:center;"><button type="button" style="border:none; background:#ffebee; color:#c62828; border-radius:4px; padding:3px 5px; font-weight:800; cursor:pointer;" onclick="removeScannedRow(${idx})">✕</button></td>`;
+        tbody.appendChild(tr);
+      });
+      document.getElementById("scanApplyBtn").disabled = (!scannedRows.some(r => r.pmNo || r.turn1 || r.turn2) || hasDuplicateError);
+    }
+
+    function updateScannedRow(idx, field, val) {
+      hideSlpaQuickPopup(); if (!scannedRows[idx]) return;
+      const clean = String(val || "").trim();
+      if (field === "pmNo") scannedRows[idx].pmNo = clean;
+      else if (field === "turn1" || field === "turn2") {
+        const res = resolveDriverInBrowser(clean);
+        scannedRows[idx][field] = res.name; scannedRows[idx][field + "Raw"] = res.raw;
+        scannedRows[idx][field + "Matched"] = res.matched; scannedRows[idx][field + "Expired"] = res.expired;
+      }
+      renderScanPreviewTable();
+    }
+    function removeScannedRow(idx) { scannedRows.splice(idx, 1); renderScanPreviewTable(); }
+    function addEmptyScanRow() { scannedRows.push({ pmNo: "", turn1: "", turn2: "", turn1Raw: "", turn2Raw: "", turn1Matched: false, turn2Matched: false, turn1Expired: false, turn2Expired: false }); renderScanPreviewTable(); }
+
+    function applyScannedRows() {
+      const validEntries = scannedRows.filter(r => r.pmNo || r.turn1 || r.turn2);
+      if (validEntries.length === 0) return;
+      const btn = document.getElementById("scanApplyBtn");
+      btn.disabled = true; btn.textContent = "Updating..."; isSaving = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = "✓ Update Sheet"; isSaving = false;
+          if (res.success) { closeScanModal(); showToast(res.message, "success"); loadData(false, true); }
+          else { setScanStatus("⚠️ " + res.message, "error"); showToast(res.message, "error"); }
+        })
+        .withFailureHandler(err => { btn.disabled = false; btn.textContent = "✓ Update Sheet"; isSaving = false; setScanStatus("⚠️ Error: " + err.message, "error"); })
+        .applyScannedAllocations({ entries: validEntries, mode: document.getElementById("scanApplyMode").value, driverName: currentUser.driverName, username: currentUser.username, sessionId: currentUser.sessionId, level: currentUser.level });
+    }
+
+    function showSingleDriverExpiredPopup(idx, turnNum) {
+      const r = allocationRows[idx]; if (!r) return;
+      const name = turnNum === 1 ? r.turn1 : r.turn2;
+      const empNo = turnNum === 1 ? (r.turn1EmpNo || getEmpNoForDriver(r.turn1)) : (r.turn2EmpNo || getEmpNoForDriver(r.turn2));
+      const expDate = turnNum === 1 ? r.turn1LicenseExpiry : r.turn2LicenseExpiry;
+      if (isNotRequiredVal(expDate)) return;
+      document.getElementById("expiredAlertBody").innerHTML = `<div style="margin-bottom:8px; font-weight:600;">Attention: The driving licence of the following assigned driver has <strong>EXPIRED</strong>.</div>
+        <div class="exp-driver-item"><div><strong>Driver:</strong> ${escapeHtml(empNo ? `${empNo} - ${name}` : name)}</div><div><strong>Assigned PM / Loc:</strong> ${escapeHtml(r.pmNo || "-")} (${turnNum === 1 ? "1st Turn" : "2nd Turn"})</div><div style="color:#b71c1c;"><strong>Licence Expired On:</strong> ${escapeHtml(expDate)}</div></div>`;
+      document.getElementById("expiredAlertModal").style.display = "flex";
+    }
+
+    function checkAndShowExpiredDriversPopup(rows, forceShow) {
+      if (!currentUser || (currentUser.level !== "Supervisor" && currentUser.level !== "Equipment controller")) return;
+      const expiredItems = [];
+      rows.forEach(r => {
+        if (r.turn1 && r.turn1LicenseExpired && !isNotRequiredVal(r.turn1LicenseExpiry)) {
+          const e1 = r.turn1EmpNo || getEmpNoForDriver(r.turn1);
+          expiredItems.push({ pmNo: r.pmNo || "-", turn: "1st Turn", name: e1 ? `${e1} - ${r.turn1}` : r.turn1, expiry: r.turn1LicenseExpiry });
+        }
+        if (r.turn2 && r.turn2LicenseExpired && !isNotRequiredVal(r.turn2LicenseExpiry)) {
+          const e2 = r.turn2EmpNo || getEmpNoForDriver(r.turn2);
+          expiredItems.push({ pmNo: r.pmNo || "-", turn: "2nd Turn", name: e2 ? `${e2} - ${r.turn2}` : r.turn2, expiry: r.turn2LicenseExpiry });
+        }
+      });
+      if (expiredItems.length === 0) { lastAlertedExpiredSig = ""; return; }
+      const sig = expiredItems.map(x => `${x.pmNo}|${x.turn}|${x.name}|${x.expiry}`).join(";");
+      if (!forceShow && sig === lastAlertedExpiredSig) return;
+      lastAlertedExpiredSig = sig;
+      document.getElementById("expiredAlertBody").innerHTML = `<div style="margin-bottom:8px; font-weight:600;">Warning: Expired driving licence(s):</div>` +
+        expiredItems.map(item => `<div class="exp-driver-item"><div><strong>Driver:</strong> ${escapeHtml(item.name)}</div><div><strong>PM / Loc:</strong> ${escapeHtml(item.pmNo)} (${item.turn})</div><div style="color:#b71c1c;"><strong>Expired:</strong> ${escapeHtml(item.expiry)}</div></div>`).join("");
+      document.getElementById("expiredAlertModal").style.display = "flex";
+    }
+    function closeExpiredAlertModal() { document.getElementById("expiredAlertModal").style.display = "none"; }
+
+    function getSelectColorClass(field, val) {
+      const v = String(val || "").trim().toLowerCase();
+      if (field === "status") return (v === "working" || v === "active") ? "status-green" : ((v === "work shop" || v === "break down" || v === "other") ? "status-red" : "");
+      if (field === "lxe") return v === "yes" ? "status-green" : ((v === "no" || v === "no work") ? "status-red" : "");
+      return "";
+    }
+    function applySelectColorClass(el, field, val) { el.classList.remove("status-green", "status-red"); const cls = getSelectColorClass(field, val); if (cls) el.classList.add(cls); }
+
+    function buildDropdownHtml(idx, field, optionsList, currentVal, canEdit) {
+      const val = String(currentVal || "").trim();
+      if (!canEdit) {
+        if (!val) return `<span class="cell-ro-empty">--</span>`;
+        return `<span class="cell-ro-badge ${getSelectColorClass(field, val)}">${escapeHtml(val)}</span>`;
+      }
+      const opts = [...optionsList];
+      if (val && !opts.includes(val)) opts.push(val);
+      let html = `<select class="cell-select ${getSelectColorClass(field, val)}" onchange="handleInlineChange(${idx}, '${field}', this)">`;
+      html += `<option value="" ${val === "" ? "selected" : ""}>--</option>`;
+      opts.forEach(opt => { html += `<option value="${escapeHtml(opt)}" ${val === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`; });
+      return html + `</select>`;
+    }
+
+    function isStatusConfirmed(readStatus) { const s = String(readStatus || "").trim().toLowerCase(); return s.startsWith("received") || s.startsWith("read"); }
+    function getLatestMessageForDriver(driverName) {
+      const dKey = normalizeKey(driverName); if (!dKey) return null;
+      for (let i = 0; i < allMessages.length; i++) { if (normalizeKey(allMessages[i].to) === dKey) return allMessages[i]; }
+      return null;
+    }
+    function resetDeleteAllMyMsgsState() {
+      clearTimeout(delAllMsgsTimer); delAllMsgsArmed = false;
+      const btn = document.getElementById("deleteAllMyMsgsBtn");
+      if (btn) { btn.disabled = false; btn.textContent = (currentUser && currentUser.level === "Supervisor") ? "🗑️ Delete All" : "🗑️ Delete My Messages"; btn.classList.remove("armed"); }
+    }
+
+    function renderSentMessagesHistory() {
+      pruneExpiredLocalMessages();
+      const listEl = document.getElementById("sentMsgList"), countEl = document.getElementById("sentMsgCountBadge"), delAllBtn = document.getElementById("deleteAllMyMsgsBtn");
+      if (!listEl) return;
+      const isSupervisor = currentUser && currentUser.level === "Supervisor";
+      const myKey = normalizeKey(currentUser ? currentUser.driverName : "");
+      let deletableCount = 0;
+      allMessages.forEach(m => { if (isSupervisor || (myKey && normalizeKey(m.sentBy) === myKey)) deletableCount++; });
+      countEl.textContent = allMessages.length;
+      if (delAllBtn) { delAllBtn.classList.toggle("hidden", deletableCount === 0); if (!delAllMsgsArmed) delAllBtn.textContent = isSupervisor ? "🗑️ Delete All" : "🗑️ Delete My Messages"; }
+      if (allMessages.length === 0) { listEl.innerHTML = `<div style="text-align:center; color:#7b8794; font-size:11.5px; padding:10px;">No messages sent in the last 24 hours.</div>`; return; }
+
+      listEl.innerHTML = allMessages.slice(0, 25).map(m => {
+        const isConfirmed = isStatusConfirmed(m.readStatus);
+        const rcptText = isConfirmed ? `✅ ${escapeHtml(m.readStatus)}${m.readInfo ? " · " + escapeHtml(m.readInfo) : ""}` : `⏳ Pending Receipt`;
+        const canDelete = isSupervisor || (myKey && normalizeKey(m.sentBy) === myKey);
+        const delBtnHtml = canDelete ? `<button type="button" class="btn-del-single-msg" onclick="deleteSingleSentMessage(${Number(m.row || 0)}, '${escapeJsAttr(m.time)}', '${escapeJsAttr(m.to)}', this)">🗑️</button>` : "";
+        const textHtml = m.text ? `<div class="sent-msg-body">${escapeHtml(m.text)}</div>` : "";
+        const voiceHtml = m.voiceData ? `<div style="margin:4px 0;"><audio class="voice-audio-player" controls preload="none" src="${escapeHtml(m.voiceData)}"></audio></div>` : "";
+        const toEmp = getEmpNoForDriver(m.to);
+        return `<div class="sent-msg-card ${isConfirmed ? "status-is-read" : ""}"><div class="sent-msg-top"><span class="sent-msg-to">To: ${escapeHtml(toEmp ? `${toEmp} - ${m.to}` : m.to)}</span><div style="display:inline-flex; align-items:center; gap:4px;"><span class="rcpt-badge ${isConfirmed ? "rcpt-read" : "rcpt-unread"}">${rcptText}</span>${delBtnHtml}</div></div>${textHtml}${voiceHtml}<div class="sent-msg-foot"><span>Sent by: ${escapeHtml(m.sentBy || "-")}</span><span>${escapeHtml(m.time)}</span></div></div>`;
+      }).join("");
+    }
+
+    function deleteSingleSentMessage(rowNum, msgTime, msgTo, btnEl) {
+      if (!currentUser || (currentUser.level !== "Supervisor" && currentUser.level !== "Equipment controller")) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
+      isSaving = true;
+      google.script.run.withSuccessHandler(res => {
+        isSaving = false;
+        if (res && res.success) { if (Array.isArray(res.messages)) allMessages = res.messages; resetDeleteAllMyMsgsState(); renderSentMessagesHistory(); if (currentUser.level !== "Driver") { renderTable(allocationRows); filterRows(); } showToast(res.message, "success"); }
+        else { if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🗑️"; } showToast((res && res.message) || "Failed to delete message.", "error"); }
+      }).withFailureHandler(err => { isSaving = false; if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🗑️"; } showToast("Error: " + err.message, "error"); })
+        .deleteSentMessage(rowNum, msgTime, msgTo, currentUser.driverName, currentUser.level);
+    }
+
+    function confirmDeleteAllMyMessages() {
+      if (!currentUser || (currentUser.level !== "Supervisor" && currentUser.level !== "Equipment controller")) return;
+      const btn = document.getElementById("deleteAllMyMsgsBtn"); if (!btn) return;
+      if (!delAllMsgsArmed) { delAllMsgsArmed = true; btn.textContent = "⚠️ Sure? Tap again"; btn.classList.add("armed"); clearTimeout(delAllMsgsTimer); delAllMsgsTimer = setTimeout(() => resetDeleteAllMyMsgsState(), 4000); return; }
+      clearTimeout(delAllMsgsTimer); delAllMsgsArmed = false; btn.disabled = true; btn.textContent = "Deleting..."; isSaving = true;
+      google.script.run.withSuccessHandler(res => {
+        isSaving = false; resetDeleteAllMyMsgsState();
+        if (res && res.success) { if (Array.isArray(res.messages)) allMessages = res.messages; renderSentMessagesHistory(); if (currentUser.level !== "Driver") { renderTable(allocationRows); filterRows(); } showToast(res.message, "success"); }
+        else showToast((res && res.message) || "Failed to delete messages.", "error");
+      }).withFailureHandler(err => { isSaving = false; resetDeleteAllMyMsgsState(); showToast("Error: " + err.message, "error"); })
+        .deleteAllMySentMessages(currentUser.driverName, currentUser.level);
+    }
+
+    function openMsgModal(preselectDriver) {
+      if (!currentUser || (currentUser.level !== "Supervisor" && currentUser.level !== "Equipment controller")) return;
+      clearRecordedVoice(); resetDeleteAllMyMsgsState();
+      const sel = document.getElementById("msgRecipient"), titleEl = document.getElementById("msgModalTitle"), targetName = String(preselectDriver || "").trim();
+      if (targetName) { const emp = getEmpNoForDriver(targetName); const label = emp ? `${emp} - ${targetName}` : targetName; titleEl.textContent = `💬 Send Message to ${label}`; sel.innerHTML = `<option value="${escapeHtml(targetName)}" selected>${escapeHtml(label)}</option>`; }
+      else { titleEl.textContent = "📢 Send Message to All Drivers"; sel.innerHTML = `<option value="ALL" selected>📢 All Drivers (ALL)</option>`; }
+      document.getElementById("msgText").value = ""; renderSentMessagesHistory(); document.getElementById("msgModal").style.display = "flex";
+    }
+    function closeMsgModal() { clearRecordedVoice(); resetDeleteAllMyMsgsState(); document.getElementById("msgModal").style.display = "none"; }
+
+    function submitMessage() {
+      if (!currentUser || (currentUser.level !== "Supervisor" && currentUser.level !== "Equipment controller")) return;
+      const toUser = document.getElementById("msgRecipient").value, msgText = document.getElementById("msgText").value.trim(), voicePayload = recordedVoiceDataUrl || "";
+      if (!msgText && !voicePayload) { showToast("Please type a message or attach an audio file.", "error"); return; }
+      const btn = document.getElementById("msgSubmitBtn"); btn.disabled = true; btn.textContent = "Sending..."; isSaving = true;
+      google.script.run.withSuccessHandler(res => {
+        btn.disabled = false; btn.textContent = "➤ Send"; isSaving = false;
+        if (res.success) { document.getElementById("msgText").value = ""; clearRecordedVoice(); if (Array.isArray(res.messages)) allMessages = res.messages; renderSentMessagesHistory(); if (currentUser.level !== "Driver") { renderTable(allocationRows); filterRows(); } showToast(res.message, "success"); }
+        else showToast(res.message, "error");
+      }).withFailureHandler(err => { btn.disabled = false; btn.textContent = "➤ Send"; isSaving = false; showToast("Error: " + err.message, "error"); })
+        .sendMessageToDriver(toUser, msgText, currentUser.driverName, currentUser.level, voicePayload);
+    }
+
+    function updateDialPreview() {
+      const previewEl = document.getElementById("dialTypePreview"), key = normalizeKey(dialValue), isSupervisor = currentUser && currentUser.level === "Supervisor";
+      if (!key) { previewEl.innerHTML = `<span style="color:#0369a1;">Leave blank to clear</span>`; return; }
+      if (Object.prototype.hasOwnProperty.call(pmInfoMap, key)) {
+        const info = pmInfoMap[key] || {}, parts = [];
+        if (info.type) parts.push(`Type: <strong>${escapeHtml(info.type)}</strong>`);
+        if (info.fleet) parts.push(`Fleet: <strong>${escapeHtml(info.fleet)}</strong>`);
+        previewEl.innerHTML = parts.length > 0 ? `<span style="color:#1b5e20;">✅ ${parts.join(" | ")}</span>` : `<span style="color:#1b5e20;">✅ Registered Prime Mover</span>`;
+      } else if (isSupervisor) previewEl.innerHTML = `<span style="color:#0369a1;">📍 Duty Location (Not counted as PM)</span>`;
+      else previewEl.innerHTML = `<span style="color:#c62828;">⚠️ Enter a valid numeric Prime Mover No only</span>`;
+    }
+
+    function openDialPad(idx) {
+      if (!currentUser || currentUser.level === "Viewer") return;
+      const rowData = allocationRows[idx]; if (!rowData) return;
+      const isRealPm = (rowData.isRealPm !== undefined) ? Boolean(rowData.isRealPm) : isActualPrimeMover(rowData.pmNo);
+      if (currentUser.level === "Driver" && !isRealPm) return;
+      const isSupervisor = (currentUser.level === "Supervisor");
+      dialTargetIdx = idx;
+      const existingPm = String(rowData.pmNo || "").trim();
+      dialValue = isSupervisor ? existingPm : existingPm.replace(/\D/g, "");
+      document.getElementById("dialModalTitle").textContent = isSupervisor ? "Enter Prime Mover No / Duty Location" : "Enter Prime Mover Number";
+      const inpEl = document.getElementById("dialDisplayInput");
+      inpEl.value = dialValue; inpEl.readOnly = !isSupervisor;
+      document.getElementById("dialDutyPresets").classList.toggle("hidden", !isSupervisor);
+      updateDialPreview(); document.getElementById("dialPadModal").style.display = "flex";
+    }
+
+    function closeDialPad() { dialTargetIdx = null; dialValue = ""; document.getElementById("dialTypePreview").innerHTML = ""; document.getElementById("dialPadModal").style.display = "none"; }
+    function handleDialTextInput(val) {
+      if (!currentUser || currentUser.level !== "Supervisor") { dialValue = String(val || "").replace(/\D/g, ""); document.getElementById("dialDisplayInput").value = dialValue; }
+      else dialValue = String(val || "");
+      updateDialPreview();
+    }
+    function selectDialPreset(presetText) { if (!currentUser || currentUser.level !== "Supervisor") return; dialValue = presetText; document.getElementById("dialDisplayInput").value = dialValue; updateDialPreview(); }
+    function dialPress(d) { if (!/^[0-9]*$/.test(dialValue.trim())) dialValue = ""; if (dialValue.length < 10) { dialValue += d; document.getElementById("dialDisplayInput").value = dialValue; updateDialPreview(); } }
+    function dialBackspace() { dialValue = dialValue.slice(0, -1); document.getElementById("dialDisplayInput").value = dialValue; updateDialPreview(); }
+    function dialClear() { dialValue = ""; document.getElementById("dialDisplayInput").value = ""; updateDialPreview(); }
+
+    function submitDialPad() {
+      if (dialTargetIdx === null || !currentUser || currentUser.level === "Viewer") return;
+      const idx = dialTargetIdx, rowData = allocationRows[idx], newValue = dialValue.trim();
+      if (newValue === (rowData.pmNo || "")) { closeDialPad(); return; }
+      const newPmKey = normalizeKey(newValue), isRealPm = isActualPrimeMover(newValue), isSupervisor = (currentUser.level === "Supervisor");
+      if (newPmKey !== "" && !isSupervisor && (!/^\d+$/.test(newValue) || (hasConfiguredPmList && !isRealPm))) {
+        const msg = `Not allowed: Equipment controller accounts can only enter registered numeric Prime Mover numbers in the "Prime Mover No." column.`;
+        showAlert("mainAlert", msg, true); showToast(msg, "error"); return;
+      }
+      if (newPmKey !== "" && isRealPm) {
+        for (let i = 0; i < allocationRows.length; i++) {
+          if (i !== idx && normalizeKey(allocationRows[i].pmNo) === newPmKey) {
+            const msg = `Duplicate error: Prime Mover "${newValue}" is already assigned on row #${allocationRows[i].rowNo || (i + 1)}.`;
+            showAlert("mainAlert", msg, true); showToast(msg, "error"); return;
+          }
+        }
+      }
+      const enterBtn = document.getElementById("dialEnterBtn"); enterBtn.disabled = true; enterBtn.textContent = "Saving..."; isSaving = true; hideAlert("mainAlert");
+      google.script.run.withSuccessHandler(res => {
+        enterBtn.disabled = false; enterBtn.textContent = "✓ Save"; isSaving = false;
+        if (res.success) {
+          const localInfo = isRealPm ? (pmInfoMap[newPmKey] || { type: "", fleet: "" }) : { type: "", fleet: "" };
+          const hasAnyTurn = String(rowData.turn1 || "").trim() !== "" || String(rowData.turn2 || "").trim() !== "";
+          rowData.pmNo = newValue; rowData.isRealPm = (res.isRealPm !== undefined) ? Boolean(res.isRealPm) : isRealPm;
+          rowData.pmType = rowData.isRealPm ? (res.pmType || localInfo.type || "") : "";
+          rowData.pmFleet = (rowData.isRealPm && hasAnyTurn) ? (res.pmFleet || localInfo.fleet || "") : "";
+          rowData.updatedBy = currentUser.driverName; rowData.username = currentUser.username; rowData.lastUpdated = res.lastUpdated;
+          recomputeRowDutyLoginFlags(rowData);
+          if (currentUser.level === "Driver") renderLevel3View(allocationRows); else { renderTable(allocationRows); updateKPIs(); filterRows(); }
+          closeDialPad(); showToast(res.message, "success");
+        } else { showAlert("mainAlert", res.message, true); showToast(res.message, "error"); }
+      }).withFailureHandler(err => { enterBtn.disabled = false; enterBtn.textContent = "✓ Save"; isSaving = false; showToast("Update error: " + err.message, "error"); })
+        .updateAllocation({ row: rowData.row, pmNo: newValue, turn1: rowData.turn1, turn2: rowData.turn2, status: rowData.status, lxe: rowData.lxe, driverName: currentUser.driverName, username: currentUser.username, sessionId: currentUser.sessionId, level: currentUser.level });
+    }
+
+    function updateAutoHeaderCounts() {
+      let autoPm = 0, autoDrivers = 0;
+      allocationRows.forEach(r => {
+        const isRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(r.pmNo);
+        const hasT1 = isDriverEntry(r.turn1), hasT2 = isDriverEntry(r.turn2);
+        if (isRealPm && hasT1) autoPm++;
+        if (hasT1) autoDrivers++; if (hasT2) autoDrivers++;
+      });
+      document.getElementById("pmCountInput").value = autoPm; document.getElementById("driverCountInput").value = autoDrivers;
+    }
+
+    function updateKPIs() {
+      let working = 0, out = 0, noLxe = 0, lxeNoWork = 0, udCount = 0, terbergCount = 0;
+      allocationRows.forEach(r => {
+        const st = String(r.status || "").trim().toLowerCase(), lxe = String(r.lxe || "").trim().toLowerCase();
+        const isRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(r.pmNo);
+        const pmType = String(r.pmType || "").trim().toLowerCase();
+        if (st === "working" || st === "active") working++; else if (st === "work shop" || st === "break down" || st === "other") out++;
+        if (lxe === "no") noLxe++; else if (lxe === "no work") lxeNoWork++;
+        if (isRealPm) { if (pmType === "ud") udCount++; else if (pmType === "terberg" || pmType === "turburg") terbergCount++; }
+      });
+      document.getElementById("kpiWorking").textContent = working; document.getElementById("kpiOut").textContent = out;
+      document.getElementById("kpiNoLxe").textContent = noLxe; document.getElementById("kpiLxeNoWork").textContent = lxeNoWork;
+      document.getElementById("kpiUd").textContent = udCount; document.getElementById("kpiTerberg").textContent = terbergCount;
+      updateAutoHeaderCounts();
+    }
+
+    function setStatusFilter(filterType) {
+      currentFilter = filterType;
+      document.getElementById("fltAll").className = "filter-btn" + (filterType === "all" ? " active-all" : "");
+      document.getElementById("fltWorking").className = "filter-btn" + (filterType === "working" ? " active-green" : "");
+      document.getElementById("fltDown").className = "filter-btn" + (filterType === "down" ? " active-red" : "");
+      filterRows();
+    }
+
+    function filterRows() {
+      if (currentUser && currentUser.level === "Driver") return;
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      allocationRows.forEach((r, idx) => {
+        const el = document.getElementById(`row-${idx}`); if (!el) return;
+        const st = String(r.status || "").trim().toLowerCase();
+        let matchFilter = (currentFilter === "all") || (currentFilter === "working" && (st === "working" || st === "active")) || (currentFilter === "down" && (st === "work shop" || st === "break down" || st === "other"));
+        const dispNo = r.rowNo || String(idx + 1), e1 = r.turn1EmpNo || getEmpNoForDriver(r.turn1), e2 = r.turn2EmpNo || getEmpNoForDriver(r.turn2);
+        const hay = `${dispNo} ${r.pmNo} ${r.pmType} ${r.pmFleet} ${e1} ${r.turn1} ${r.turn1Phone} ${e2} ${r.turn2} ${r.turn2Phone} ${r.status} ${r.lxe} ${r.updatedBy}`.toLowerCase();
+        el.style.display = (matchFilter && hay.includes(q)) ? "" : "none";
+      });
+    }
+
+    function confirmResetHighlights() {
+      if (currentUser.level !== "Supervisor") return;
+      const btn = document.getElementById("resetHighlightsBtn");
+      if (!resetArmed) { resetArmed = true; btn.textContent = "⚠️ Sure? Tap again"; btn.style.background = "#c62828"; clearTimeout(resetConfirmTimer); resetConfirmTimer = setTimeout(() => { resetArmed = false; btn.textContent = "🔄 Reset"; btn.style.background = ""; }, 4000); return; }
+      clearTimeout(resetConfirmTimer); resetArmed = false; btn.disabled = true; btn.textContent = "Resetting..."; btn.style.background = ""; isSaving = true;
+      google.script.run.withSuccessHandler(res => { btn.disabled = false; btn.textContent = "🔄 Reset"; isSaving = false; showToast(res.message, res.success ? "success" : "error"); if (res.success) loadData(false, false); })
+        .withFailureHandler(err => { btn.disabled = false; btn.textContent = "🔄 Reset"; isSaving = false; showToast("Error: " + err.message, "error"); })
+        .resetShiftHighlightsFromApp(currentUser.level);
+    }
+
+    function showToast(msg, type = "info") { const toast = document.getElementById("toast"); toast.textContent = msg; toast.className = "toast-" + type; toast.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.style.display = "none"; }, 3500); }
+    function showAlert(id, msg, isError = true) { const el = document.getElementById(id); el.textContent = msg; el.className = "alert " + (isError ? "alert-error" : "alert-success"); el.style.display = "block"; }
+    function hideAlert(id) { document.getElementById(id).style.display = "none"; }
+
+    function showDashboard() {
+      const level = currentUser.level, isSupervisor = level === "Supervisor", isEqController = level === "Equipment controller", isDriver = level === "Driver", isViewer = level === "Viewer";
+      const isTableRole = isSupervisor || isEqController || isViewer, canSendMsg = isSupervisor || isEqController;
+      lastAlertedExpiredSig = "";
+
+      document.getElementById("loginSection").classList.add("hidden"); document.getElementById("appSection").classList.remove("hidden");
+      document.getElementById("pmCountWrap").classList.toggle("hidden", isDriver);
+      if (isDriver) { document.getElementById("headerUserBadge").textContent = buildDriverHeaderLabel(); requestDriverNotificationPermission(); }
+      document.getElementById("headerUserBadge").classList.toggle("hidden", !isDriver);
+      document.getElementById("headerLogoutBtn").classList.toggle("hidden", !isTableRole);
+      document.getElementById("toolbarLogoutBtn").classList.toggle("hidden", isTableRole);
+      document.getElementById("userInfoBadge").textContent = `${currentUser.driverName} (${currentUser.username}) · ${getLevelDisplayLabel(level)}`;
+      document.getElementById("userInfoBadge").classList.toggle("hidden", isDriver);
+      document.getElementById("l3LicenseBanner").classList.toggle("hidden", !isDriver);
+
+      document.getElementById("scanPhotoBtn").classList.toggle("hidden", !isSupervisor);
+      document.getElementById("resetHighlightsBtn").classList.toggle("hidden", !isSupervisor);
+      document.getElementById("sendMsgBtn").classList.toggle("hidden", !canSendMsg);
+      document.getElementById("printSaveBtn").classList.toggle("hidden", !isTableRole);
+
+      document.getElementById("kpiBar").classList.toggle("hidden", isDriver);
+      document.getElementById("filterBar").classList.toggle("hidden", isDriver);
+      document.getElementById("subInfoRow").classList.toggle("hidden", isDriver);
+      document.getElementById("tableViewWrap").classList.toggle("hidden", isDriver);
+      document.getElementById("driverViewWrap").classList.toggle("hidden", !isDriver);
+
+      if (isDriver) renderLevel3LicenseBanner();
+      loadData(false, true); startAutoRefresh();
+    }
+
+    function handleLogin() {
+      const username = document.getElementById("loginUser").value.trim(), password = document.getElementById("loginPass").value.trim(), btn = document.getElementById("loginBtn");
+      if (!username || !password) { showAlert("loginAlert", "Please enter both Username and Password."); return; }
+      hideAlert("loginAlert"); btn.disabled = true; btn.textContent = "Verifying...";
+      google.script.run.withSuccessHandler(res => {
+        btn.disabled = false; btn.textContent = "Login";
+        if (res.success) {
+          currentUser = { driverName: res.driverName, username: res.username, level: res.level, levelLabel: res.levelLabel || getLevelDisplayLabel(res.level), licenseExpiry: res.licenseExpiry || "", fingerprintId: res.fingerprintId || "", sessionId: res.sessionId || "" };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser)); showDashboard();
+        } else showAlert("loginAlert", res.message);
+      }).withFailureHandler(err => { btn.disabled = false; btn.textContent = "Login"; showAlert("loginAlert", "Error: " + err.message); }).loginDriver(username, password, "");
+    }
+
+    function logout(reasonMsg) {
+      const uName = currentUser ? currentUser.username : "", sId = currentUser ? currentUser.sessionId : "";
+      stopAutoRefresh(); closeDialPad(); closeMsgModal(); closeExpiredAlertModal(); closeScanModal(); hideSlpaQuickPopup();
+      currentUser = null; localStorage.removeItem(STORAGE_KEY); document.getElementById("loginPass").value = "";
+      if (uName) google.script.run.logoutDriver(uName, sId);
+      ["pmCountWrap", "toolbarLogoutBtn"].forEach(id => document.getElementById(id).classList.remove("hidden"));
+      ["headerUserBadge", "l3LicenseBanner", "headerLogoutBtn", "scanPhotoBtn", "resetHighlightsBtn", "sendMsgBtn", "printSaveBtn", "appSection"].forEach(id => document.getElementById(id).classList.add("hidden"));
+      document.getElementById("subInfoRow").classList.remove("hidden"); document.getElementById("loginSection").classList.remove("hidden");
+      if (reasonMsg) showAlert("loginAlert", reasonMsg, true);
+    }
+
+    function loadData(silent = false, forcePopup = false) {
+      if (!currentUser) return;
+      const isDriver = currentUser.level === "Driver";
+      if (!silent) {
+        hideAlert("mainAlert");
+        if (isDriver) document.getElementById("level3Body").innerHTML = '<div style="text-align:center; padding:16px;">දත්ත පූරණය වෙමින් පවතී...</div>';
+        else document.getElementById("tableBody").innerHTML = '<tr><td colspan="9" style="text-align:center; padding:16px;">Loading data...</td></tr>';
+      }
+      google.script.run.withSuccessHandler(data => {
+        if (data.sessionValid === false) { logout("You have been logged out because this account was signed in on another device."); return; }
+        if (data.date) { serverTodayDate = data.date; document.getElementById("headerDate").textContent = data.date; }
+        if (data.dutyWindow) dutyWindowInfo = data.dutyWindow;
+        allocationRows = data.rows || []; driverUsersList = data.driverUsers || []; allMessages = data.messages || [];
+        pruneExpiredLocalMessages();
+        empNoMap = data.empNoMap || {}; exactCodeMap = data.exactCodeMap || {}; empNoByNameMap = data.empNoByNameMap || {};
+        licenseMap = data.licenseMap || {}; pmInfoMap = data.pmInfoMap || {}; driverLoginMap = data.driverLoginMap || {};
+        hasConfiguredPmList = Boolean(data.hasConfiguredPmList);
+        updateAutoHeaderCounts();
+        if (isDriver) {
+          const me = driverUsersList.find(u => u.username.toLowerCase() === String(currentUser.username || "").toLowerCase());
+          if (me) { currentUser.licenseExpiry = me.licenseExpiry || ""; currentUser.fingerprintId = me.fingerprintId || ""; localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser)); }
+          document.getElementById("headerUserBadge").textContent = buildDriverHeaderLabel();
+          renderLevel3LicenseBanner(); renderLevel3View(allocationRows); renderLevel3Messages();
+        } else {
+          renderTable(allocationRows); updateKPIs(); filterRows(); checkAndShowExpiredDriversPopup(allocationRows, forcePopup);
+          if (document.getElementById("msgModal").style.display === "flex") renderSentMessagesHistory();
+        }
+        document.getElementById("syncBadge").textContent = `● Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      }).withFailureHandler(err => { if (!silent) showAlert("mainAlert", "Error loading data: " + err.message); }).getAllocationData(currentUser.username, currentUser.sessionId);
+    }
+
+    function getBtnSelectedClass(field, opt) { const v = String(opt || "").trim().toLowerCase(); if (field === "status") return (v === "working" || v === "active") ? "selected-green" : "selected-red"; if (field === "lxe") return v === "yes" ? "selected-green" : "selected-red"; return ""; }
+
+    function buildDriverMetaHtml(idx, turnNum, driverName, phoneVal, isExpired, expDate, isViewer) {
+      const cleanName = String(driverName || "").trim(), isDriver = isDriverEntry(cleanName);
+      const phoneHtml = phoneVal ? `<a href="tel:${escapeHtml(phoneVal)}" target="_top" class="tbl-phone-link">📞 ${escapeHtml(phoneVal)}</a>` : "";
+      const msgBtnHtml = (!isViewer && isDriver) ? `<button type="button" class="tbl-msg-btn" onclick="openMsgModal('${escapeJsAttr(cleanName)}')">💬</button>` : "";
+      let readBadgeHtml = "";
+      if (!isViewer && isDriver) {
+        const latestMsg = getLatestMessageForDriver(cleanName);
+        if (latestMsg) readBadgeHtml = isStatusConfirmed(latestMsg.readStatus) ? `<span class="tbl-read-badge read-yes" onclick="openMsgModal('${escapeJsAttr(cleanName)}')">✅ Received</span>` : `<span class="tbl-read-badge read-no" onclick="openMsgModal('${escapeJsAttr(cleanName)}')">⏳ Pending</span>`;
+      }
+      const expHtml = (cleanName && isExpired && !isNotRequiredVal(expDate)) ? `<button type="button" class="tbl-exp-badge" onclick="showSingleDriverExpiredPopup(${idx}, ${turnNum})">⚠️ Lic. Expired</button>` : "";
+      const metaParts = [phoneHtml, msgBtnHtml, readBadgeHtml].filter(Boolean).join("");
+      return (metaParts ? `<div class="drv-meta-row">${metaParts}</div>` : "") + expHtml;
+    }
+
+    function renderTable(rows) {
+      pruneExpiredLocalMessages();
+      const tbody = document.getElementById("tableBody"); tbody.innerHTML = "";
+      const isViewer = (currentUser.level === "Viewer"), canEditAny = !isViewer, canEditTurns = (currentUser.level === "Supervisor");
+      rows.forEach((r, idx) => {
+        recomputeRowDutyLoginFlags(r);
+        const tr = document.createElement("tr"); tr.id = `row-${idx}`;
+        const dispRowNo = r.rowNo || String(idx + 1), cleanPm = String(r.pmNo || "").trim();
+        const isRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(cleanPm);
+        const pmExtraCls = (cleanPm && !isRealPm) ? " pm-duty-loc" : "";
+        const pmCell = canEditAny ? `<button type="button" id="tbl-pm-btn-${idx}" class="tbl-pm-btn${pmExtraCls}" onclick="openDialPad(${idx})">${escapeHtml(cleanPm) || "+"}</button>` : `<span class="tbl-pm-readonly${pmExtraCls}">${escapeHtml(cleanPm) || "-"}</span>`;
+        const t1Emp = r.turn1EmpNo || getEmpNoForDriver(r.turn1), t2Emp = r.turn2EmpNo || getEmpNoForDriver(r.turn2);
+        const t1EmpBadge = t1Emp ? `<span class="drv-emp-tag">${escapeHtml(t1Emp)}</span>` : "", t2EmpBadge = t2Emp ? `<span class="drv-emp-tag">${escapeHtml(t2Emp)}</span>` : "";
+        const turn1Cell = canEditTurns ? `<div class="drv-name-row">${t1EmpBadge}<input type="text" class="cell-input" value="${escapeHtml(r.turn1)}" oninput="handleTurnInputTyping(this, 'table', ${idx}, 'turn1')" onchange="handleInlineChange(${idx}, 'turn1', this)" onkeydown="handleKey(event, this)"></div>${buildDriverMetaHtml(idx, 1, r.turn1, r.turn1Phone, r.turn1LicenseExpired, r.turn1LicenseExpiry, isViewer)}` : `<div class="drv-name-row">${t1EmpBadge}<span class="cell-readonly">${escapeHtml(r.turn1)}</span></div>${buildDriverMetaHtml(idx, 1, r.turn1, r.turn1Phone, r.turn1LicenseExpired, r.turn1LicenseExpiry, isViewer)}`;
+        const turn2Cell = canEditTurns ? `<div class="drv-name-row">${t2EmpBadge}<input type="text" class="cell-input" value="${escapeHtml(r.turn2)}" oninput="handleTurnInputTyping(this, 'table', ${idx}, 'turn2')" onchange="handleInlineChange(${idx}, 'turn2', this)" onkeydown="handleKey(event, this)"></div>${buildDriverMetaHtml(idx, 2, r.turn2, r.turn2Phone, r.turn2LicenseExpired, r.turn2LicenseExpiry, isViewer)}` : `<div class="drv-name-row">${t2EmpBadge}<span class="cell-readonly">${escapeHtml(r.turn2)}</span></div>${buildDriverMetaHtml(idx, 2, r.turn2, r.turn2Phone, r.turn2LicenseExpired, r.turn2LicenseExpiry, isViewer)}`;
+        tr.innerHTML = `<td>${escapeHtml(dispRowNo)}</td><td>${pmCell}</td><td${r.turn1NotLoggedIn ? ` class="td-driver-unlogged"` : ""}>${turn1Cell}</td><td${r.turn2NotLoggedIn ? ` class="td-driver-unlogged"` : ""}>${turn2Cell}</td><td>${buildDropdownHtml(idx, "status", STATUS_OPTIONS, r.status, canEditAny)}</td><td>${buildDropdownHtml(idx, "lxe", LXE_OPTIONS, r.lxe, canEditAny)}</td><td id="updBy-${idx}"><span class="cell-readonly">${escapeHtml(r.updatedBy)}</span></td><td id="time-${idx}"><span class="cell-time">${escapeHtml(r.lastUpdated)}</span></td><td class="td-split" id="tf-${idx}">${renderSplitTypeFleetHtml(r.pmNo, r.pmType, r.pmFleet, r.turn1, r.turn2)}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderLevel3LicenseBanner() {
+      const banner = document.getElementById("l3LicenseBanner"), exp = String(currentUser.licenseExpiry || "").trim(), today = serverTodayDate || document.getElementById("headerDate").textContent;
+      banner.className = "l3-lic-pill";
+      if (!exp) { banner.classList.add("l3-lic-unknown"); banner.innerHTML = `🪪 Driving Licence Expiry: <strong>Not Updated</strong>`; }
+      else if (isNotRequiredVal(exp)) { banner.classList.add("l3-lic-valid"); banner.innerHTML = `🪪 Driving Licence: <strong>Not Required</strong>`; }
+      else if (isDateExpiredVal(exp, today)) { banner.classList.add("l3-lic-expired"); banner.innerHTML = `⚠️ LICENCE EXPIRED: <strong>${escapeHtml(exp)}</strong> (Renew)`; }
+      else { banner.classList.add("l3-lic-valid"); banner.innerHTML = `🪪 Licence Expiry: <strong>${escapeHtml(exp)}</strong> (Valid)`; }
+    }
+
+    function buildLevel3CallButtonsHtml(isEnabled) {
+      return CALL_CONTACTS.map(c => isEnabled ? `<a href="tel:${escapeHtml(c.phone)}" target="_top" class="l3-call-btn">📞 ${escapeHtml(c.label)}</a>` : `<button type="button" class="l3-call-btn" disabled>📞 ${escapeHtml(c.label)}</button>`).join("");
+    }
+
+    function renderLevel3View(rows) {
+      const container = document.getElementById("level3Body"); container.innerHTML = "";
+      const myName = String(currentUser.driverName || "").trim().toLowerCase(), myUser = String(currentUser.username || "").trim().toLowerCase();
+      let matchedCount = 0;
+      rows.forEach((r, idx) => {
+        const pm = String(r.pmNo || "").trim().toLowerCase(), t1 = String(r.turn1 || "").trim().toLowerCase(), t2 = String(r.turn2 || "").trim().toLowerCase();
+        if (!((myName !== "" && (t1 === myName || t2 === myName || pm === myName)) || (myUser !== "" && pm === myUser))) return;
+        matchedCount++;
+        const cleanPm = String(r.pmNo || "").trim(), hasRealPm = (r.isRealPm !== undefined) ? Boolean(r.isRealPm) : isActualPrimeMover(cleanPm), disabledAttr = hasRealPm ? "" : " disabled";
+        const card = document.createElement("div"); card.id = `l3-card-${idx}`; card.className = "l3-card";
+        const stLow = String(r.status || "").trim().toLowerCase(), lxeLow = String(r.lxe || "").trim().toLowerCase();
+        const statusBtnsHtml = STATUS_OPTIONS.map(opt => `<button type="button" class="l3-st-btn ${(hasRealPm && (stLow === opt.toLowerCase() || (opt === "Working" && stLow === "active"))) ? getBtnSelectedClass("status", opt) : ""}"${disabledAttr} onclick="handleButtonUpdate(${idx}, 'status', '${opt}', 'l3-st-${idx}')">${opt}</button>`).join("");
+        const lxeBtnsHtml = LXE_OPTIONS.map(opt => `<button type="button" class="l3-st-btn ${(hasRealPm && lxeLow === opt.toLowerCase()) ? getBtnSelectedClass("lxe", opt) : ""}"${disabledAttr} onclick="handleButtonUpdate(${idx}, 'lxe', '${opt}', 'l3-lxe-${idx}')">${opt}</button>`).join("");
+        const t1Emp = r.turn1EmpNo || getEmpNoForDriver(r.turn1), t2Emp = r.turn2EmpNo || getEmpNoForDriver(r.turn2);
+        card.innerHTML = `${!hasRealPm ? `<div class="l3-duty-banner">📍 රාජකාරී ස්ථානය / பணி இடம்: <strong>${escapeHtml(cleanPm || "On Duty")}</strong></div>` : ""}
+          <div class="l3-row-top">${hasRealPm ? `<button type="button" class="l3-pm-btn" onclick="openDialPad(${idx})">${renderL3PmButtonHtml(r.pmNo, r.pmType, r.pmFleet, true)}</button>` : `<div class="l3-duty-loc-box">${renderL3PmButtonHtml(r.pmNo, "", "", false)}</div>`}
+          <div class="l3-turn-box"><div class="l3-turn-name">${t1Emp ? `<span class="drv-emp-tag">${escapeHtml(t1Emp)}</span> ` : ""}${escapeHtml(r.turn1) || "-"}</div>${r.turn1Phone ? `<a href="tel:${escapeHtml(r.turn1Phone)}" target="_top" class="l3-phone-link">📞 ${escapeHtml(r.turn1Phone)}</a>` : ""}</div>
+          <div class="l3-turn-box"><div class="l3-turn-name">${t2Emp ? `<span class="drv-emp-tag">${escapeHtml(t2Emp)}</span> ` : ""}${escapeHtml(r.turn2) || "-"}</div>${r.turn2Phone ? `<a href="tel:${escapeHtml(r.turn2Phone)}" target="_top" class="l3-phone-link">📞 ${escapeHtml(r.turn2Phone)}</a>` : ""}</div></div>
+          <div class="l3-sec-label">Status</div><div class="l3-btn-row-4" id="l3-st-${idx}">${statusBtnsHtml}</div>
+          <div class="l3-sec-label">LXE</div><div class="l3-btn-row-3" id="l3-lxe-${idx}">${lxeBtnsHtml}</div>
+          <div class="l3-sec-label">Call</div><div class="l3-btn-row-2">${buildLevel3CallButtonsHtml(hasRealPm)}</div>`;
+        container.appendChild(card);
+      });
+      if (matchedCount === 0) {
+        container.innerHTML = `<div class="l3-empty">⚠️ ඔබ අද දින සේවයට යොදවා නොමැත.<br>இன்று நீங்கள் பணிக்கு அமர்த்தப்படவில்லை.</div><div class="l3-card" style="margin-top:6px;"><div class="l3-sec-label" style="margin-top:0;">Status</div><div class="l3-btn-row-4">${STATUS_OPTIONS.map(o => `<button type="button" class="l3-st-btn" disabled>${o}</button>`).join("")}</div><div class="l3-sec-label">LXE</div><div class="l3-btn-row-3">${LXE_OPTIONS.map(o => `<button type="button" class="l3-st-btn" disabled>${o}</button>`).join("")}</div><div class="l3-sec-label">Call</div><div class="l3-btn-row-2">${buildLevel3CallButtonsHtml(false)}</div></div>`;
+      }
+    }
+
+    function isMessageReadByDriver(m, myName, myUser) {
+      const toLow = String(m.to || "").trim().toLowerCase(), infoLow = String(m.readInfo || "").trim().toLowerCase();
+      if (toLow === "all") return (myName && infoLow.indexOf(myName) !== -1) || (myUser && infoLow.indexOf(myUser) !== -1);
+      return isStatusConfirmed(m.readStatus);
+    }
+
+    function markDriverMessagesRead(rowList, showFeedback, btnEl) {
+      if (!currentUser || currentUser.level !== "Driver" || !Array.isArray(rowList) || rowList.length === 0) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "යවමින්..."; }
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.success) { if (Array.isArray(res.messages)) allMessages = res.messages; renderLevel3Messages(); if (showFeedback) showToast("පණිවිඩය ලැබුණු බව සාර්ථකව දන්වන ලදී!", "success"); }
+        else if (btnEl) { btnEl.disabled = false; btnEl.textContent = "✅ පණිවිඩය ලැබුණා"; }
+      }).withFailureHandler(() => { if (btnEl) { btnEl.disabled = false; btnEl.textContent = "✅ පණිවිඩය ලැබුණා"; } showToast("දෝෂයක් ඇතිවිය. නැවත උත්සාහ කරන්න.", "error"); })
+        .markMessagesAsRead(rowList, currentUser.driverName, currentUser.username);
+    }
+
+    function renderLevel3Messages() {
+      pruneExpiredLocalMessages();
+      const box = document.getElementById("level3MsgBox"), myName = String(currentUser.driverName || "").trim().toLowerCase(), myUser = String(currentUser.username || "").trim().toLowerCase();
+      const myMsgs = allMessages.filter(m => { const toLow = String(m.to || "").trim().toLowerCase(); return toLow === "all" || toLow === myName || toLow === myUser; }).slice(0, 8);
+      notifyDriverOfNewMessages(myMsgs, myName, myUser);
+      const unconfirmedRows = []; myMsgs.forEach(m => { if (m.row && !isMessageReadByDriver(m, myName, myUser)) unconfirmedRows.push(m.row); });
+      const notifBtnHtml = (("Notification" in window) && Notification.permission === "default") ? `<button type="button" class="l3-notif-enable-btn" onclick="requestDriverNotificationPermission()">🔔 Notifications On</button>` : "";
+      const confirmAllBtnHtml = unconfirmedRows.length > 1 ? `<button type="button" class="l3-read-btn" onclick="markDriverMessagesRead([${unconfirmedRows.join(',')}], true, this)">✓ සියල්ල ලැබුණා</button>` : "";
+      let html = `<div class="l3-msg-title"><span>📩 Messages (පණිවිඩ) · ${myMsgs.length}</span><div style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">${notifBtnHtml}${confirmAllBtnHtml}</div></div>`;
+      if (myMsgs.length === 0) html += `<div class="l3-msg-empty">දැනට නව පණිවිඩ කිසිවක් නැත.</div>`;
+      else {
+        myMsgs.forEach(m => {
+          const isAll = String(m.to || "").trim().toLowerCase() === "all", isConfirmed = isMessageReadByDriver(m, myName, myUser);
+          const actionHtml = isConfirmed ? `<span class="l3-received-tag">✅ ලැබුණු බව දන්වා ඇත</span>` : `<button type="button" class="l3-read-btn" onclick="markDriverMessagesRead([${m.row}], true, this)">✅ පණිවිඩය ලැබුණා</button>`;
+          const textHtml = m.text ? `<div class="l3-msg-text">${isAll ? "📢 " : ""}${escapeHtml(m.text)}</div>` : (isAll ? `<div class="l3-msg-text">📢 Voice Message</div>` : "");
+          const voiceHtml = m.voiceData ? `<div style="margin-top:5px;"><audio class="voice-audio-player" controls preload="none" src="${escapeHtml(m.voiceData)}"></audio></div>` : "";
+          html += `<div class="l3-msg-item ${isConfirmed ? "" : "msg-unread-card"}">${textHtml}${voiceHtml}<div class="l3-msg-meta"><span>From: ${escapeHtml(m.sentBy || "Supervisor")} · ${escapeHtml(m.time)}</span>${actionHtml}</div></div>`;
+        });
+      }
+      box.innerHTML = html;
+    }
+
+    function handleButtonUpdate(idx, field, newValue, groupElId) {
+      const rowData = allocationRows[idx]; if (!rowData || !currentUser || currentUser.level === "Viewer") return;
+      const isRealPm = (rowData.isRealPm !== undefined) ? Boolean(rowData.isRealPm) : isActualPrimeMover(rowData.pmNo);
+      if (currentUser.level === "Driver" && !isRealPm) return;
+      if ((rowData[field] || "") === newValue) return;
+      hideAlert("mainAlert");
+      const btnGroup = document.getElementById(groupElId), allBtns = btnGroup ? btnGroup.querySelectorAll("button") : [];
+      allBtns.forEach(b => { b.disabled = true; b.classList.add("saving-btn"); });
+      isSaving = true; showToast(`Saving ${field.toUpperCase()}...`, "info");
+      google.script.run.withSuccessHandler(res => {
+        allBtns.forEach(b => { b.disabled = false; b.classList.remove("saving-btn"); }); isSaving = false;
+        if (res.success) {
+          rowData[field] = newValue; rowData.updatedBy = currentUser.driverName; rowData.username = currentUser.username; rowData.lastUpdated = res.lastUpdated;
+          allBtns.forEach(b => { b.classList.remove("selected-green", "selected-red"); if (b.textContent === newValue) b.classList.add(getBtnSelectedClass(field, newValue)); });
+          if (currentUser.level !== "Driver") { document.getElementById(`updBy-${idx}`).innerHTML = `<span class="cell-readonly">${escapeHtml(rowData.updatedBy)}</span>`; document.getElementById(`time-${idx}`).innerHTML = `<span class="cell-time">${escapeHtml(rowData.lastUpdated)}</span>`; updateKPIs(); filterRows(); }
+          showToast(res.message, "success");
+        } else { showAlert("mainAlert", res.message, true); showToast(res.message, "error"); }
+      }).withFailureHandler(err => { allBtns.forEach(b => { b.disabled = false; b.classList.remove("saving-btn"); }); isSaving = false; showAlert("mainAlert", "Update error: " + err.message, true); })
+        .updateAllocation({ row: rowData.row, pmNo: rowData.pmNo, turn1: rowData.turn1, turn2: rowData.turn2, status: field === "status" ? newValue : rowData.status, lxe: field === "lxe" ? newValue : rowData.lxe, driverName: currentUser.driverName, username: currentUser.username, sessionId: currentUser.sessionId, level: currentUser.level });
+    }
+
+    function handleKey(event, el) { if (event.key === "Enter") { hideSlpaQuickPopup(); el.blur(); } }
+
+    function handleInlineChange(idx, field, el) {
+      hideSlpaQuickPopup(); if (!currentUser || currentUser.level === "Viewer") return;
+      const rowData = allocationRows[idx], oldValue = rowData[field] || ""; let newValue = el.value.trim();
+      if (newValue === oldValue) { el.value = oldValue; return; }
+      if (field === "turn1" || field === "turn2") {
+        const resolved = resolveDriverInBrowser(newValue); newValue = resolved.name; el.value = newValue;
+        const newNameKey = normalizeKey(newValue), isSpecial = isAllowedSpecialTurn(newValue);
+        if (newNameKey !== "" && !isSpecial) {
+          if (normalizeKey(field === "turn1" ? rowData.turn2 : rowData.turn1) === newNameKey) { el.value = oldValue; const msg = `Duplicate error: "${newValue}" cannot be assigned to both 1st and 2nd turn on the same row.`; showAlert("mainAlert", msg, true); showToast(msg, "error"); return; }
+          for (let i = 0; i < allocationRows.length; i++) {
+            if (i !== idx && (normalizeKey(allocationRows[i].turn1) === newNameKey || normalizeKey(allocationRows[i].turn2) === newNameKey)) {
+              el.value = oldValue; const msg = `Duplicate error: "${newValue}" is already assigned on row #${allocationRows[i].rowNo || (i + 1)}.`; showAlert("mainAlert", msg, true); showToast(msg, "error"); return;
+            }
+          }
+        }
+      }
+      if (field === "status" || field === "lxe") applySelectColorClass(el, field, newValue);
+      const nextTurn1 = field === "turn1" ? newValue : rowData.turn1, nextTurn2 = field === "turn2" ? newValue : rowData.turn2;
+      const nextHasAnyTurn = String(nextTurn1 || "").trim() !== "" || String(nextTurn2 || "").trim() !== "";
+      hideAlert("mainAlert"); el.classList.add("cell-saving"); el.disabled = true; isSaving = true; showToast("Saving...", "info");
+      google.script.run.withSuccessHandler(res => {
+        el.classList.remove("cell-saving"); el.disabled = false; isSaving = false;
+        if (res.success) {
+          rowData[field] = newValue;
+          if (field === "turn1") rowData.turn1EmpNo = res.turn1EmpNo !== undefined ? res.turn1EmpNo : getEmpNoForDriver(newValue);
+          if (field === "turn2") rowData.turn2EmpNo = res.turn2EmpNo !== undefined ? res.turn2EmpNo : getEmpNoForDriver(newValue);
+          if (res.pmType !== undefined) rowData.pmType = res.pmType;
+          if (res.pmFleet !== undefined) rowData.pmFleet = res.pmFleet; else if (!nextHasAnyTurn) rowData.pmFleet = "";
+          rowData.updatedBy = currentUser.driverName; rowData.username = currentUser.username; rowData.lastUpdated = res.lastUpdated;
+          recomputeRowDutyLoginFlags(rowData);
+          if (field === "turn1" || field === "turn2") renderTable(allocationRows);
+          else { if (field === "status" || field === "lxe") applySelectColorClass(el, field, newValue); document.getElementById(`updBy-${idx}`).innerHTML = `<span class="cell-readonly">${escapeHtml(rowData.updatedBy)}</span>`; document.getElementById(`time-${idx}`).innerHTML = `<span class="cell-time">${escapeHtml(rowData.lastUpdated)}</span>`; }
+          updateKPIs(); filterRows(); showToast(res.message, "success");
+          if (field === "turn1" || field === "turn2") loadData(true, true);
+        } else { el.value = oldValue; if (field === "status" || field === "lxe") applySelectColorClass(el, field, oldValue); showAlert("mainAlert", res.message, true); showToast(res.message, "error"); }
+      }).withFailureHandler(err => { el.classList.remove("cell-saving"); el.disabled = false; isSaving = false; el.value = oldValue; if (field === "status" || field === "lxe") applySelectColorClass(el, field, oldValue); showAlert("mainAlert", "Update error: " + err.message, true); })
+        .updateAllocation({ row: rowData.row, pmNo: field === "pmNo" ? newValue : rowData.pmNo, turn1: nextTurn1, turn2: nextTurn2, status: field === "status" ? newValue : rowData.status, lxe: field === "lxe" ? newValue : rowData.lxe, driverName: currentUser.driverName, username: currentUser.username, sessionId: currentUser.sessionId, level: currentUser.level });
+    }
+
+    function escapeHtml(text) { return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function escapeJsAttr(text) { return String(text || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;"); }
+  </script>
+</body>
+</html>
